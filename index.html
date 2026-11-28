@@ -22,8 +22,16 @@
   <!-- 左上：時計と現在地の雨 -->
   <section id="info" class="panel">
     <div class="clock">
-      <div id="clock-time">--:--</div>
-      <div id="clock-date"></div>
+      <svg id="analog" class="analog" viewBox="-100 -100 200 200" role="img" aria-label="時計">
+        <circle class="face" r="97"/>
+        <g id="ticks"></g>
+        <g id="nums" class="nums"></g>
+        <line id="hand-hour" class="hand hour" x1="0" y1="12" x2="0" y2="-50"/>
+        <line id="hand-min" class="hand min" x1="0" y1="14" x2="0" y2="-76"/>
+        <line id="hand-sec" class="hand sec" x1="0" y1="20" x2="0" y2="-84"/>
+        <circle class="cap" r="5"/>
+      </svg>
+      <div id="clock-date" class="clock-date"></div>
     </div>
     <div class="rain">
       <div class="rain-label">現在地付近</div>
@@ -71,6 +79,7 @@
       <label class="row"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
       <label class="row"><span>夜間（22時〜6時）は暗くする</span><input type="checkbox" id="opt-night"></label>
       <label class="row"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
+      <label class="row"><span>地図の色<br><span class="note">左ほど白黒</span></span><input type="range" id="opt-mapcolor" min="0" max="1" step="0.05"></label>
 
       <div class="group">
         <div class="group-title">表示位置</div>

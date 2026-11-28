@@ -52,9 +52,25 @@ body { position: fixed; inset: 0; }
   padding: 16px 20px 18px;
   z-index: 1000;
 }
-.clock { display: flex; align-items: baseline; gap: 12px; }
-#clock-time { font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
-#clock-date { font-size: 18px; color: var(--muted); }
+/* アナログ時計：普段は大きく、雨が近いときと操作中は小さく */
+.clock { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.analog { display: block; width: 240px; height: 240px; transition: width 0.45s ease, height 0.45s ease; }
+.clock-date { font-size: 22px; font-weight: 600; }
+#info.compact .clock { flex-direction: row; gap: 16px; }
+#info.compact .analog { width: 84px; height: 84px; }
+#info.compact .clock-date { font-size: 19px; }
+#info.compact .nums, #info.compact .tick.minor { display: none; }
+
+.face { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
+.tick { stroke-linecap: round; }
+.tick.minor { stroke: rgba(255, 255, 255, 0.4); stroke-width: 1.5; }
+.tick.major { stroke: var(--text); stroke-width: 4; }
+.nums text { fill: var(--text); font-size: 20px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+.hand { stroke: var(--text); stroke-linecap: round; }
+.hand.hour { stroke-width: 8; }
+.hand.min { stroke-width: 5; }
+.hand.sec { stroke: #ff3b5c; stroke-width: 2; }
+.cap { fill: #ff3b5c; }
 
 .rain { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .rain-label { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
@@ -163,6 +179,7 @@ body { position: fixed; inset: 0; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
 .row input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); }
 .row input[type=range] { width: 160px; accent-color: var(--accent); }
+.row .note { display: block; margin: 2px 0 0; }
 .group { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .group-title { font-size: 17px; margin-bottom: 6px; }
 .note { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 4px 0; }
@@ -212,7 +229,8 @@ body { position: fixed; inset: 0; }
 }
 @media (max-width: 560px) {
   #info { right: calc(var(--sar) + var(--gap)); top: calc(var(--sat) + var(--gap) + 60px); padding: 12px 14px; }
-  #clock-time { font-size: 44px; }
+  .analog { width: 170px; height: 170px; }
+  #info.compact .analog { width: 64px; height: 64px; }
   .rain-head { font-size: 20px; }
   .rain-forecast { font-size: 16px; }
   #topright { flex-direction: row; left: calc(var(--sal) + var(--gap)); justify-content: flex-end; }

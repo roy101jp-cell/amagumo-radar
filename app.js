@@ -44,7 +44,8 @@ const store = {
     try { localStorage.setItem('amagumo.' + key, JSON.stringify(val)); } catch (e) { /* 保存できなくても動作は継続 */ }
   },
 };
-const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9 }, store.get('settings', {}));
+// mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
+const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 let home = store.get('home', null);
 
@@ -98,6 +99,11 @@ L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
   maxZoom: 18,
   attribution: '地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
 }).addTo(map);
+// 雨雲は別の層（rain）にあるので、地図の層だけ色を抜く
+function applyMapColor() {
+  map.getPane('tilePane').style.filter = `grayscale(${(1 - settings.mapColor).toFixed(2)})`;
+}
+applyMapColor();
 map.attributionControl.addAttribution('雨雲：<a href="https://www.jma.go.jp/bosai/nowc/" target="_blank" rel="noopener">気象庁</a>');
 map.createPane('rain');
 map.getPane('rain').style.zIndex = 350;
@@ -489,6 +495,10 @@ function renderRain(levels) {
       fc = 'この先1時間、雨の予報はありません';
     }
   }
+  // 今降っている、または1時間以内に降る予報なら、時計を小さくして雨の情報と地図を見やすくする
+  rainSoon = levels.some((l) => l > 0);
+  applyClockSize();
+
   $('rain-title').textContent = title;
   $('rain-sub').textContent = sub;
   $('rain-forecast').innerHTML = fc;
@@ -540,12 +550,54 @@ function buildLegend() {
       `<div class="lg-row"><span class="sw" style="background:${lv.hex}"></span>${lv.range}</div>`).join('');
 }
 
+// ---------------------------------------------------------------- アナログ時計
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function buildClockFace() {
+  const ticks = $('ticks'), nums = $('nums');
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const a = i * 6 * Math.PI / 180;
+    const r1 = major ? 80 : 86, r2 = 91;
+    const l = document.createElementNS(SVG_NS, 'line');
+    l.setAttribute('x1', (Math.sin(a) * r1).toFixed(2));
+    l.setAttribute('y1', (-Math.cos(a) * r1).toFixed(2));
+    l.setAttribute('x2', (Math.sin(a) * r2).toFixed(2));
+    l.setAttribute('y2', (-Math.cos(a) * r2).toFixed(2));
+    l.setAttribute('class', 'tick ' + (major ? 'major' : 'minor'));
+    ticks.appendChild(l);
+  }
+  for (let h = 1; h <= 12; h++) {
+    const a = h * 30 * Math.PI / 180;
+    const t = document.createElementNS(SVG_NS, 'text');
+    t.setAttribute('x', (Math.sin(a) * 66).toFixed(2));
+    t.setAttribute('y', (-Math.cos(a) * 66).toFixed(2));
+    t.textContent = h;
+    nums.appendChild(t);
+  }
+}
+
+// 時計を小さくする条件：雨が近い、または画面を触ってから IDLE_RETURN_MS 以内（設定画面を開いている間も）
+let rainSoon = false;
+let clockTouchUntil = 0;
+function applyClockSize() {
+  if (!$('settings').classList.contains('hidden')) clockTouchUntil = Date.now() + IDLE_RETURN_MS;
+  $('info').classList.toggle('compact', rainSoon || Date.now() < clockTouchUntil);
+}
+document.addEventListener('pointerdown', () => { clockTouchUntil = Date.now() + IDLE_RETURN_MS; applyClockSize(); }, { passive: true });
+
 function tickClock() {
   const d = new Date();
-  $('clock-time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+  $('hand-hour').setAttribute('transform', `rotate(${(h * 30).toFixed(2)})`);
+  $('hand-min').setAttribute('transform', `rotate(${(m * 6).toFixed(2)})`);
+  $('hand-sec').setAttribute('transform', `rotate(${s * 6})`);
+  $('analog').setAttribute('aria-label', `${d.getHours()}時${d.getMinutes()}分`);
   $('clock-date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  applyClockSize();
   applyDim();
 }
+// 秒の切り替わりに合わせて針を進める
+function clockLoop() { tickClock(); setTimeout(clockLoop, 1000 - (Date.now() % 1000) + 15); }
 
 // 夜間減光（触ると2分間だけ明るく）
 let undimUntil = 0;
@@ -584,6 +636,7 @@ function openSettings() {
   $('opt-animate').checked = settings.animate;
   $('opt-night').checked = settings.nightDim;
   $('opt-opacity').value = settings.opacity;
+  $('opt-mapcolor').value = settings.mapColor;
   renderHomeInfo();
   renderWake();
   $('settings').classList.remove('hidden');
@@ -599,6 +652,9 @@ $('opt-night').addEventListener('change', (e) => { settings.nightDim = e.target.
 $('opt-opacity').addEventListener('input', (e) => {
   settings.opacity = parseFloat(e.target.value); saveSettings();
   const s = layerCache.get(shownKey); if (s) s.layer.setOpacity(settings.opacity);
+});
+$('opt-mapcolor').addEventListener('input', (e) => {
+  settings.mapColor = parseFloat(e.target.value); saveSettings(); applyMapColor();
 });
 $('btn-play').addEventListener('click', () => {
   settings.animate = !settings.animate; saveSettings();
@@ -623,9 +679,9 @@ $('btn-reload').addEventListener('click', () => location.reload());
 
 // ---------------------------------------------------------------- 起動
 buildLegend();
+buildClockFace();
 renderPlay();
-tickClock();
-setInterval(tickClock, 1000);
+clockLoop();
 
 // URL で場所を固定できる： ?lat=35.68&lng=139.76&zoom=9
 const qs = new URLSearchParams(location.search);
