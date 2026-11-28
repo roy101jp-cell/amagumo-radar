@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>雨雲レーダー</title>
+  <meta name="description" content="現在地の雨雲を常時表示する壁掛け用レーダー（気象庁ナウキャスト）">
+  <meta name="theme-color" content="#101622">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="雨雲">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- 左上：時計と現在地の雨 -->
+  <section id="info" class="panel">
+    <div class="clock">
+      <div id="clock-time">--:--</div>
+      <div id="clock-date"></div>
+    </div>
+    <div class="rain">
+      <div class="rain-label">現在地付近</div>
+      <div class="rain-head">
+        <span id="rain-dot" class="dot"></span>
+        <span id="rain-title">雨雲を読み込み中…</span>
+      </div>
+      <div id="rain-sub" class="rain-sub"></div>
+      <div id="rain-forecast" class="rain-forecast"></div>
+      <div class="strip-wrap">
+        <div id="strip" class="strip"></div>
+        <div class="strip-labels"><span>今</span><span>+30分</span><span>+60分</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右上：更新状況と設定 -->
+  <div id="topright">
+    <div id="obs" class="badge">--:-- 観測</div>
+    <button id="btn-settings" class="iconbtn" aria-label="設定">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
+  </div>
+
+  <!-- 下：タイムライン -->
+  <section id="timeline" class="panel">
+    <button id="btn-play" class="iconbtn small" aria-label="再生/停止"></button>
+    <div class="tl-body">
+      <div class="tl-label"><span id="tl-time">--:--</span><span id="tl-tag" class="tag"></span></div>
+      <div id="tl-track" class="tl-track"></div>
+    </div>
+  </section>
+
+  <!-- 右下：凡例 -->
+  <section id="legend" class="panel" aria-label="凡例 (mm/h)"></section>
+
+  <!-- 設定パネル -->
+  <div id="settings" class="sheet hidden" role="dialog" aria-label="設定">
+    <div class="sheet-inner panel">
+      <div class="sheet-head">
+        <h2>設定</h2>
+        <button id="btn-close" class="iconbtn small" aria-label="閉じる">✕</button>
+      </div>
+
+      <label class="row"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
+      <label class="row"><span>夜間（22時〜6時）は暗くする</span><input type="checkbox" id="opt-night"></label>
+      <label class="row"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
+
+      <div class="group">
+        <div class="group-title">表示位置</div>
+        <div id="home-info" class="note"></div>
+        <div class="btns">
+          <button id="btn-locate" class="btn">現在地を取得し直す</button>
+          <button id="btn-center" class="btn">地図の中心を基準にする</button>
+          <button id="btn-zoom" class="btn">今の拡大率を標準にする</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">画面の常時表示</div>
+        <div id="wake-info" class="note"></div>
+        <div class="note">確実に表示し続けるには、iPadの「設定 → 画面表示と明るさ → 自動ロック」を「なし」にしてください。</div>
+      </div>
+
+      <div class="btns">
+        <button id="btn-reload" class="btn">再読み込み</button>
+      </div>
+      <div class="note small">雨雲：気象庁 高解像度降水ナウキャスト ／ 地図：国土地理院</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="dim"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

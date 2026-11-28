@@ -1,0 +1,16 @@
+{
+  "name": "雨雲レーダー",
+  "short_name": "雨雲",
+  "description": "現在地の雨雲を常時表示する壁掛け用レーダー",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101622",
+  "theme_color": "#101622",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

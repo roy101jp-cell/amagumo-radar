@@ -1,0 +1,544 @@
+'use strict';
+/*
+ * 壁掛け用 雨雲レーダー
+ *  - 雨雲：気象庁 高解像度降水ナウキャスト（hrpns）タイル
+ *  - 地図：国土地理院 淡色地図
+ *
+ * 気象庁の時刻一覧 JSON は CORS 非対応のため、タイル画像（CORS 許可あり）を
+ * 試し読みして最新の観測時刻を判定する。
+ */
+
+// ---------------------------------------------------------------- 定数
+const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
+const STEP = 5 * 60 * 1000;          // 5分
+const PAST = 12;                     // 過去 60分
+const FUTURE = 12;                   // 予報 60分
+const RAIN_MAX_NATIVE_ZOOM = 10;
+const PROBE_TILE = { z: 4, x: 14, y: 6 };   // 存在確認用（関東付近、雨が無くても透明タイルが返る）
+const DEFAULT_HOME = { lat: 35.681, lng: 139.767, source: 'default' }; // 東京駅
+const IDLE_RETURN_MS = 60 * 1000;    // 操作後この時間で元の表示に戻す
+const STALE_MS = 25 * 60 * 1000;     // 観測がこれより古ければ警告
+const NIGHT_FROM = 22, NIGHT_TO = 6;
+
+// 気象庁の降水強度の色（タイルのパレットと一致）
+const LEVELS = [
+  { rgb: [242, 242, 255], hex: '#F2F2FF', range: '1未満',  name: 'ごく弱い雨' },
+  { rgb: [160, 210, 255], hex: '#A0D2FF', range: '1〜5',   name: '弱い雨' },
+  { rgb: [33, 140, 255],  hex: '#218CFF', range: '5〜10',  name: '雨' },
+  { rgb: [0, 65, 255],    hex: '#0041FF', range: '10〜20', name: 'やや強い雨' },
+  { rgb: [250, 245, 0],   hex: '#FAF500', range: '20〜30', name: '強い雨' },
+  { rgb: [255, 153, 0],   hex: '#FF9900', range: '30〜50', name: '激しい雨' },
+  { rgb: [255, 40, 0],    hex: '#FF2800', range: '50〜80', name: '非常に激しい雨' },
+  { rgb: [180, 0, 104],   hex: '#B40068', range: '80以上', name: '猛烈な雨' },
+];
+
+// ---------------------------------------------------------------- 保存
+const store = {
+  get(key, def) {
+    try { const v = localStorage.getItem('amagumo.' + key); return v == null ? def : JSON.parse(v); }
+    catch (e) { return def; }
+  },
+  set(key, val) {
+    try { localStorage.setItem('amagumo.' + key, JSON.stringify(val)); } catch (e) { /* 保存できなくても動作は継続 */ }
+  },
+};
+const settings = Object.assign({ animate: true, nightDim: true, opacity: 0.75, zoom: 9 }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', settings);
+let home = store.get('home', null);
+
+// ---------------------------------------------------------------- ユーティリティ
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2, '0');
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+
+function jmaTime(t) {
+  const d = new Date(t);
+  return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) +
+         pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + '00';
+}
+function hm(t) { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function tileUrl(base, valid, z, x, y) {
+  return `${JMA}/${jmaTime(base)}/none/${jmaTime(valid)}/surf/hrpns/${z}/${x}/${y}.png`;
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('load failed'));
+    img.src = src;
+  });
+}
+const exists = (src) => loadImage(src).then(() => true, () => false);
+
+let toastTimer = null;
+function toast(msg, ms = 4000) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+// ---------------------------------------------------------------- 地図
+const map = L.map('map', {
+  zoomControl: false,
+  minZoom: 5,
+  maxZoom: 13,
+  zoomSnap: 1,
+  attributionControl: true,
+});
+map.attributionControl.setPrefix(false);
+L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+  minZoom: 5,
+  maxZoom: 18,
+  attribution: '地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
+}).addTo(map);
+map.attributionControl.addAttribution('雨雲：<a href="https://www.jma.go.jp/bosai/nowc/" target="_blank" rel="noopener">気象庁</a>');
+map.createPane('rain');
+map.getPane('rain').style.zIndex = 350;
+map.getPane('rain').classList.add('leaflet-rain-pane');
+
+const hereMarker = L.marker([0, 0], {
+  icon: L.divIcon({ className: '', html: '<div class="here"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+  interactive: false,
+  keyboard: false,
+});
+
+function setHome(lat, lng, source) {
+  home = { lat, lng, source };
+  store.set('home', home);
+  hereMarker.setLatLng([lat, lng]);
+  if (!map.hasLayer(hereMarker)) hereMarker.addTo(map);
+  renderHomeInfo();
+  sampleRain();
+}
+function goHome(animate = true) {
+  if (!home) return;
+  map.setView([home.lat, home.lng], settings.zoom, { animate });
+}
+
+function locate(manual) {
+  if (!navigator.geolocation) {
+    if (manual) toast('この端末では位置情報を使えません');
+    return;
+  }
+  if (manual) toast('現在地を取得しています…', 8000);
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      setHome(p.coords.latitude, p.coords.longitude, 'gps');
+      goHome();
+      if (manual) toast('現在地を更新しました');
+    },
+    (err) => {
+      const reason = err.code === 1 ? '位置情報の利用が許可されていません' : '位置情報を取得できませんでした';
+      if (!home || home.source === 'default') {
+        setHome(DEFAULT_HOME.lat, DEFAULT_HOME.lng, 'default');
+        goHome(false);
+        toast(reason + '。設定の「地図の中心を基準にする」で場所を指定できます', 9000);
+      } else if (manual) {
+        toast(reason);
+      }
+    },
+    { enableHighAccuracy: false, timeout: 20000, maximumAge: 30 * 60 * 1000 }
+  );
+}
+
+// 操作されたら、しばらくして基準の表示に戻る
+let lastTouch = 0;
+['pointerdown', 'wheel', 'touchstart'].forEach((ev) =>
+  $('map').addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
+setInterval(() => {
+  if (lastTouch && Date.now() - lastTouch > IDLE_RETURN_MS && $('settings').classList.contains('hidden')) {
+    lastTouch = 0;
+    goHome();
+  }
+}, 5000);
+
+// ---------------------------------------------------------------- 雨雲フレーム
+let latest = null;            // 最新の観測時刻 (ms)
+let frames = [];              // {base, valid, offset, key, entry}
+const layerCache = new Map(); // key -> {layer, loaded}
+let cur = -1;
+let shownKey = null;
+
+function makeLayer(base, valid) {
+  const url = `${JMA}/${jmaTime(base)}/none/${jmaTime(valid)}/surf/hrpns/{z}/{x}/{y}.png`;
+  const layer = L.tileLayer(url, {
+    pane: 'rain',
+    opacity: 0,
+    maxNativeZoom: RAIN_MAX_NATIVE_ZOOM,
+    minNativeZoom: 4,
+    maxZoom: 18,
+    crossOrigin: 'anonymous',
+    keepBuffer: 1,
+    updateWhenZooming: false,
+  });
+  const entry = { layer, loaded: false };
+  layer.on('loading', () => { entry.loaded = false; });
+  layer.on('load', () => { entry.loaded = true; });
+  layer.addTo(map);
+  return entry;
+}
+
+function buildFrames(t) {
+  const list = [];
+  for (let i = PAST; i >= 1; i--) list.push({ base: t - i * STEP, valid: t - i * STEP, offset: -i * 5 });
+  list.push({ base: t, valid: t, offset: 0 });
+  for (let i = 1; i <= FUTURE; i++) list.push({ base: t, valid: t + i * STEP, offset: i * 5 });
+
+  const keep = new Set();
+  for (const f of list) {
+    f.key = f.base + '_' + f.valid;
+    keep.add(f.key);
+    let entry = layerCache.get(f.key);
+    if (!entry) { entry = makeLayer(f.base, f.valid); layerCache.set(f.key, entry); }
+    f.entry = entry;
+  }
+  // 新しい「現在」の読み込みが終わるまで古い表示を残すため、削除は少し遅らせる
+  const stale = [...layerCache.keys()].filter((k) => !keep.has(k));
+  setTimeout(() => {
+    for (const k of stale) {
+      if (k === shownKey) continue;
+      const e = layerCache.get(k);
+      if (e && !keep.has(k)) { map.removeLayer(e.layer); layerCache.delete(k); }
+    }
+  }, 15000);
+  frames = list;
+  buildTrack();
+}
+
+const nowIndex = () => PAST;
+
+function show(i) {
+  const f = frames[i];
+  if (!f) return;
+  if (shownKey && shownKey !== f.key) {
+    const prev = layerCache.get(shownKey);
+    if (prev) prev.layer.setOpacity(0);
+  }
+  f.entry.layer.setOpacity(settings.opacity);
+  shownKey = f.key;
+  cur = i;
+  renderTimeline();
+}
+
+let animTimer = null;
+function schedule() {
+  clearTimeout(animTimer);
+  if (!frames.length) return;
+  if (!settings.animate) { show(nowIndex()); renderPlay(); return; }
+  const f = frames[cur];
+  const delay = !f ? 0 : cur === frames.length - 1 ? 2500 : f.offset === 0 ? 2000 : 450;
+  animTimer = setTimeout(() => {
+    let n = cur;
+    for (let k = 0; k < frames.length; k++) {
+      n = (n + 1) % frames.length;
+      if (frames[n].entry.loaded || frames[n].offset === 0) break;  // 読み込み中のコマは飛ばす
+    }
+    show(n);
+    schedule();
+  }, delay);
+  renderPlay();
+}
+
+// ---------------------------------------------------------------- 最新時刻の判定と更新
+async function available(t) {
+  const { z, x, y } = PROBE_TILE;
+  const bust = '?_=' + Date.now();
+  const [a, b] = await Promise.all([
+    exists(tileUrl(t, t, z, x, y) + bust),
+    exists(tileUrl(t, t + FUTURE * STEP, z, x, y) + bust),
+  ]);
+  return a && b;
+}
+
+async function findLatest(prev) {
+  const start = Math.floor(Date.now() / STEP) * STEP;
+  for (let k = 0; k < 24; k++) {
+    const t = start - k * STEP;
+    if (prev != null && t <= prev) return prev;
+    if (await available(t)) return t;
+  }
+  return prev;
+}
+
+let updating = false;
+async function update() {
+  if (updating) return;
+  updating = true;
+  try {
+    const t = await findLatest(latest);
+    if (t != null && t !== latest) {
+      const first = latest == null;
+      latest = t;
+      buildFrames(t);
+      if (first || !settings.animate) show(nowIndex());
+      else if (cur >= frames.length) show(nowIndex());
+      schedule();
+      sampleRain();
+    }
+  } finally {
+    updating = false;
+    renderObs();
+  }
+}
+
+function renderObs() {
+  const el = $('obs');
+  if (latest == null) {
+    el.textContent = '通信できません';
+    el.classList.add('warn');
+    return;
+  }
+  const stale = Date.now() - latest > STALE_MS;
+  el.textContent = hm(latest) + ' 観測' + (stale ? '（更新が止まっています）' : '');
+  el.classList.toggle('warn', stale);
+}
+
+// ---------------------------------------------------------------- 現在地の雨量
+const canvas = document.createElement('canvas');
+canvas.width = canvas.height = 256;
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+function nearestLevel(r, g, b) {
+  let best = 0, bestD = Infinity;
+  LEVELS.forEach((lv, i) => {
+    const d = (r - lv.rgb[0]) ** 2 + (g - lv.rgb[1]) ** 2 + (b - lv.rgb[2]) ** 2;
+    if (d < bestD) { bestD = d; best = i + 1; }
+  });
+  return best;
+}
+
+function tilePos(lat, lng, z) {
+  const n = 2 ** z;
+  const x = (lng + 180) / 360 * n;
+  const r = lat * Math.PI / 180;
+  const y = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+  const tx = Math.floor(x), ty = Math.floor(y);
+  return { tx, ty, px: Math.floor((x - tx) * 256), py: Math.floor((y - ty) * 256) };
+}
+
+// 現在地付近（約 ±300m）の最大強度。0 = 雨なし、1〜8 = LEVELS、null = 取得失敗
+async function levelAt(base, valid, lat, lng) {
+  const z = RAIN_MAX_NATIVE_ZOOM;
+  const { tx, ty, px, py } = tilePos(lat, lng, z);
+  let img;
+  try { img = await loadImage(tileUrl(base, valid, z, tx, ty)); } catch (e) { return null; }
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.drawImage(img, 0, 0);
+  const R = 2;
+  const x0 = Math.max(0, px - R), y0 = Math.max(0, py - R);
+  const w = Math.min(256, px + R + 1) - x0, h = Math.min(256, py + R + 1) - y0;
+  let data;
+  try { data = ctx.getImageData(x0, y0, w, h).data; } catch (e) { return null; }
+  let max = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 128) continue;
+    max = Math.max(max, nearestLevel(data[i], data[i + 1], data[i + 2]));
+  }
+  return max;
+}
+
+let sampling = 0;
+async function sampleRain() {
+  if (latest == null || !home) return;
+  const token = ++sampling;
+  const t = latest;
+  const jobs = [];
+  for (let i = 0; i <= FUTURE; i++) jobs.push(levelAt(t, t + i * STEP, home.lat, home.lng));
+  const levels = [];
+  for (const j of jobs) levels.push(await j);   // canvas を共有するので順番に読む
+  if (token !== sampling) return;
+  renderRain(levels);
+}
+
+function renderRain(levels) {
+  const now = levels[0];
+  const dot = $('rain-dot');
+  let title, sub = '', fc;
+
+  if (now == null) {
+    title = '雨量を取得できません';
+    fc = '';
+    dot.style.background = '';
+  } else if (now > 0) {
+    const lv = LEVELS[now - 1];
+    title = lv.name;
+    sub = lv.range + ' mm/h';
+    dot.style.background = lv.hex;
+    const stop = levels.findIndex((l, i) => i > 0 && l === 0);
+    if (stop > 0) {
+      const again = levels.findIndex((l, i) => i > stop && l > 0);
+      fc = `約${stop * 5}分後にやむ見込み` +
+           (again > 0 ? `<br><span class="muted">約${again * 5}分後に再び降る予報</span>` : '');
+    } else {
+      fc = 'この先1時間は降り続く見込み';
+    }
+  } else {
+    title = '雨は降っていません';
+    dot.style.background = '';
+    const start = levels.findIndex((l, i) => i > 0 && l > 0);
+    if (start > 0) {
+      const peak = Math.max(...levels.filter((l) => l != null));
+      fc = `<strong>約${start * 5}分後</strong>に雨が降り出す予報` +
+           `<br><span class="muted">最大 ${LEVELS[peak - 1].name}（${LEVELS[peak - 1].range} mm/h）</span>`;
+    } else {
+      fc = 'この先1時間、雨の予報はありません';
+    }
+  }
+  $('rain-title').textContent = title;
+  $('rain-sub').textContent = sub;
+  $('rain-forecast').innerHTML = fc;
+
+  const strip = $('strip');
+  strip.innerHTML = '';
+  levels.forEach((l, i) => {
+    const c = document.createElement('div');
+    if (l) c.style.background = LEVELS[l - 1].hex;
+    if (i === 0) c.className = 'first';
+    c.title = (i === 0 ? '今' : `+${i * 5}分`) + '：' + (l == null ? '不明' : l ? LEVELS[l - 1].name : '雨なし');
+    strip.appendChild(c);
+  });
+}
+
+// ---------------------------------------------------------------- 表示部品
+function buildTrack() {
+  const track = $('tl-track');
+  track.innerHTML = '';
+  frames.forEach((f) => {
+    const d = document.createElement('div');
+    if (f.offset > 0) d.className = 'future';
+    if (f.offset === 0) d.className = 'now';
+    track.appendChild(d);
+  });
+}
+
+function renderTimeline() {
+  const f = frames[cur];
+  if (!f) return;
+  $('tl-time').textContent = hm(f.valid);
+  const tag = $('tl-tag');
+  if (f.offset === 0) { tag.textContent = '現在'; tag.className = 'tag now'; }
+  else if (f.offset < 0) { tag.textContent = `${-f.offset}分前`; tag.className = 'tag'; }
+  else { tag.textContent = `予報 +${f.offset}分`; tag.className = 'tag future'; }
+  [...$('tl-track').children].forEach((el, i) => el.classList.toggle('active', i === cur));
+}
+
+function renderPlay() {
+  $('btn-play').textContent = settings.animate ? '❚❚' : '▶';
+}
+
+function buildLegend() {
+  const el = $('legend');
+  el.innerHTML = '<div class="lg-title">mm/h</div>' +
+    LEVELS.slice().reverse().map((lv) =>
+      `<div class="lg-row"><span class="sw" style="background:${lv.hex}"></span>${lv.range}</div>`).join('');
+}
+
+function tickClock() {
+  const d = new Date();
+  $('clock-time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('clock-date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  applyDim();
+}
+
+// 夜間減光（触ると2分間だけ明るく）
+let undimUntil = 0;
+function applyDim() {
+  const h = new Date().getHours();
+  const night = h >= NIGHT_FROM || h < NIGHT_TO;
+  $('dim').classList.toggle('on', settings.nightDim && night && Date.now() > undimUntil);
+}
+document.addEventListener('pointerdown', () => { undimUntil = Date.now() + 2 * 60 * 1000; applyDim(); }, { passive: true });
+
+// ---------------------------------------------------------------- 画面の常時表示
+let wakeLock = null;
+async function requestWake() {
+  if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') { renderWake(); return; }
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; renderWake(); });
+  } catch (e) { wakeLock = null; }
+  renderWake();
+}
+function renderWake() {
+  $('wake-info').textContent = !('wakeLock' in navigator)
+    ? 'この環境では画面ロック防止機能を使えません。'
+    : wakeLock ? '画面ロック防止：有効' : '画面ロック防止：無効（画面をタップすると有効になります）';
+}
+document.addEventListener('pointerup', requestWake, { passive: true });
+
+// ---------------------------------------------------------------- 設定パネル
+function renderHomeInfo() {
+  if (!home) { $('home-info').textContent = '未設定'; return; }
+  const src = home.source === 'gps' ? '現在地' : home.source === 'manual' ? '手動で指定' : '仮の位置（東京駅）';
+  $('home-info').textContent = `${src}：北緯 ${home.lat.toFixed(3)}° 東経 ${home.lng.toFixed(3)}° ／ 拡大率 ${settings.zoom}`;
+}
+
+function openSettings() {
+  $('opt-animate').checked = settings.animate;
+  $('opt-night').checked = settings.nightDim;
+  $('opt-opacity').value = settings.opacity;
+  renderHomeInfo();
+  renderWake();
+  $('settings').classList.remove('hidden');
+}
+function closeSettings() { $('settings').classList.add('hidden'); }
+
+$('btn-settings').addEventListener('click', openSettings);
+$('btn-close').addEventListener('click', closeSettings);
+$('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
+
+$('opt-animate').addEventListener('change', (e) => { settings.animate = e.target.checked; saveSettings(); schedule(); });
+$('opt-night').addEventListener('change', (e) => { settings.nightDim = e.target.checked; saveSettings(); applyDim(); });
+$('opt-opacity').addEventListener('input', (e) => {
+  settings.opacity = parseFloat(e.target.value); saveSettings();
+  const s = layerCache.get(shownKey); if (s) s.layer.setOpacity(settings.opacity);
+});
+$('btn-play').addEventListener('click', () => {
+  settings.animate = !settings.animate; saveSettings();
+  if (!settings.animate) show(nowIndex());
+  schedule();
+});
+$('btn-locate').addEventListener('click', () => { closeSettings(); locate(true); });
+$('btn-center').addEventListener('click', () => {
+  const c = map.getCenter();
+  setHome(c.lat, c.lng, 'manual');
+  toast('地図の中心を基準位置にしました');
+});
+$('btn-zoom').addEventListener('click', () => {
+  settings.zoom = map.getZoom(); saveSettings(); renderHomeInfo();
+  toast(`拡大率 ${settings.zoom} を標準にしました`);
+});
+$('btn-reload').addEventListener('click', () => location.reload());
+
+// ---------------------------------------------------------------- 起動
+buildLegend();
+renderPlay();
+tickClock();
+setInterval(tickClock, 1000);
+
+// URL で場所を固定できる： ?lat=35.68&lng=139.76&zoom=9
+const qs = new URLSearchParams(location.search);
+const qLat = parseFloat(qs.get('lat')), qLng = parseFloat(qs.get('lng')), qZoom = parseInt(qs.get('zoom'), 10);
+if (qZoom >= 5 && qZoom <= 13) settings.zoom = qZoom;
+if (Number.isFinite(qLat) && Number.isFinite(qLng)) home = { lat: qLat, lng: qLng, source: 'manual' };
+
+if (home) {
+  hereMarker.setLatLng([home.lat, home.lng]).addTo(map);
+  goHome(false);
+  if (home.source === 'default') locate(false);
+} else {
+  map.setView([DEFAULT_HOME.lat, DEFAULT_HOME.lng], settings.zoom);
+  locate(false);
+}
+
+update();
+setInterval(update, 60 * 1000);
+setInterval(renderObs, 30 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { update(); requestWake(); }
+});
+requestWake();
