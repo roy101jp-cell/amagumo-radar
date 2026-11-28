@@ -87,6 +87,7 @@ const map = L.map('map', {
   minZoom: 5,
   maxZoom: 13,
   zoomSnap: 1,
+  fadeAnimation: false,   // タイルのフェードイン途中で透明のまま残るのを防ぐ
   attributionControl: true,
 });
 map.attributionControl.setPrefix(false);
@@ -163,13 +164,46 @@ const layerCache = new Map(); // key -> {layer, loaded}
 let cur = -1;
 let shownKey = null;
 
+// ズーム10より拡大したとき、Leaflet 標準のやり方（256px 画像を CSS で 2〜8 倍に引き伸ばす）だと
+// iPad の Safari では描画サイズの上限を超えてタイルが消えることがある。
+// そこで、親（ズーム10）タイルの該当部分を切り出して 256px のキャンバスに描き、常に等倍で表示する。
+const parentCache = new Map();
+function getParentTile(src) {
+  let p = parentCache.get(src);
+  if (!p) {
+    p = loadImage(src);
+    p.catch(() => parentCache.delete(src));
+    parentCache.set(src, p);
+    if (parentCache.size > 48) parentCache.delete(parentCache.keys().next().value);
+  }
+  return p;
+}
+
+const RainLayer = L.TileLayer.extend({
+  createTile(coords, done) {
+    const zn = RAIN_MAX_NATIVE_ZOOM;
+    if (coords.z <= zn) return L.TileLayer.prototype.createTile.call(this, coords, done);
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 256;
+    tile.setAttribute('role', 'presentation');
+    const k = 2 ** (coords.z - zn);
+    const size = 256 / k;
+    const src = L.Util.template(this._url, { z: zn, x: Math.floor(coords.x / k), y: Math.floor(coords.y / k) });
+    getParentTile(src).then((img) => {
+      const c = tile.getContext('2d');
+      c.imageSmoothingEnabled = false;   // 雨域の境界をぼかさない
+      c.drawImage(img, (coords.x % k) * size, (coords.y % k) * size, size, size, 0, 0, 256, 256);
+      done(null, tile);
+    }, () => done(null, tile));          // 画像が無い（雨なし・未配信）ときは空のまま
+    return tile;
+  },
+});
+
 function makeLayer(base, valid) {
   const url = `${JMA}/${jmaTime(base)}/none/${jmaTime(valid)}/surf/hrpns/{z}/{x}/{y}.png`;
-  const layer = L.tileLayer(url, {
+  const layer = new RainLayer(url, {
     pane: 'rain',
     opacity: 0,
-    maxNativeZoom: RAIN_MAX_NATIVE_ZOOM,
-    minNativeZoom: 4,
     maxZoom: 18,
     crossOrigin: 'anonymous',
     keepBuffer: 1,
@@ -178,6 +212,8 @@ function makeLayer(base, valid) {
   const entry = { layer, loaded: false };
   layer.on('loading', () => { entry.loaded = false; });
   layer.on('load', () => { entry.loaded = true; });
+  // 外したキャンバスのメモリをすぐ解放する（iOS はキャンバス用メモリの上限が厳しい）
+  layer.on('tileunload', (e) => { if (e.tile.tagName === 'CANVAS') e.tile.width = e.tile.height = 0; });
   layer.addTo(map);
   return entry;
 }
@@ -524,6 +560,10 @@ $('btn-zoom').addEventListener('click', () => {
   toast(`拡大率 ${settings.zoom} を標準にしました`);
 });
 $('btn-reload').addEventListener('click', () => location.reload());
+
+// iOS Safari は user-scalable=no を無視するので、ページ全体のピンチ拡大を止める（地図のピンチは Leaflet が処理）
+['gesturestart', 'gesturechange'].forEach((ev) =>
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
 
 // ---------------------------------------------------------------- 起動
 buildLegend();
