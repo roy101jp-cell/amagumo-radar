@@ -42,7 +42,7 @@ const store = {
     try { localStorage.setItem('amagumo.' + key, JSON.stringify(val)); } catch (e) { /* 保存できなくても動作は継続 */ }
   },
 };
-const settings = Object.assign({ animate: true, nightDim: true, opacity: 0.75, zoom: 9 }, store.get('settings', {}));
+const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 let home = store.get('home', null);
 
@@ -192,9 +192,7 @@ function buildFrames(t) {
   for (const f of list) {
     f.key = f.base + '_' + f.valid;
     keep.add(f.key);
-    let entry = layerCache.get(f.key);
-    if (!entry) { entry = makeLayer(f.base, f.valid); layerCache.set(f.key, entry); }
-    f.entry = entry;
+    f.entry = layerCache.get(f.key) || null;   // 画像の読み込みは必要になってから
   }
   // 新しい「現在」の読み込みが終わるまで古い表示を残すため、削除は少し遅らせる
   const stale = [...layerCache.keys()].filter((k) => !keep.has(k));
@@ -206,10 +204,20 @@ function buildFrames(t) {
     }
   }, 15000);
   frames = list;
+  if (settings.animate) ensureAll(); else ensureLayer(frames[nowIndex()]);
   buildTrack();
 }
 
 const nowIndex = () => PAST;
+
+function ensureLayer(f) {
+  if (!f.entry) {
+    f.entry = layerCache.get(f.key) || makeLayer(f.base, f.valid);
+    layerCache.set(f.key, f.entry);
+  }
+  return f.entry;
+}
+const ensureAll = () => frames.forEach(ensureLayer);
 
 function show(i) {
   const f = frames[i];
@@ -218,7 +226,7 @@ function show(i) {
     const prev = layerCache.get(shownKey);
     if (prev) prev.layer.setOpacity(0);
   }
-  f.entry.layer.setOpacity(settings.opacity);
+  ensureLayer(f).layer.setOpacity(settings.opacity);
   shownKey = f.key;
   cur = i;
   renderTimeline();
@@ -229,13 +237,14 @@ function schedule() {
   clearTimeout(animTimer);
   if (!frames.length) return;
   if (!settings.animate) { show(nowIndex()); renderPlay(); return; }
+  ensureAll();
   const f = frames[cur];
   const delay = !f ? 0 : cur === frames.length - 1 ? 2500 : f.offset === 0 ? 2000 : 450;
   animTimer = setTimeout(() => {
     let n = cur;
     for (let k = 0; k < frames.length; k++) {
       n = (n + 1) % frames.length;
-      if (frames[n].entry.loaded || frames[n].offset === 0) break;  // 読み込み中のコマは飛ばす
+      if ((frames[n].entry && frames[n].entry.loaded) || frames[n].offset === 0) break;  // 読み込み中のコマは飛ばす
     }
     show(n);
     schedule();
@@ -428,6 +437,8 @@ function renderTimeline() {
 
 function renderPlay() {
   $('btn-play').textContent = settings.animate ? '❚❚' : '▶';
+  $('tl-track').classList.toggle('hidden', !settings.animate);
+  $('timeline').classList.toggle('compact', !settings.animate);
 }
 
 function buildLegend() {
