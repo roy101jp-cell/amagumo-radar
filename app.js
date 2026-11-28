@@ -14,11 +14,13 @@ const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
 const FUTURE = 12;                   // 予報 60分
 const RAIN_MAX_NATIVE_ZOOM = 10;
-const PROBE_TILE = { z: 4, x: 14, y: 6 };   // 存在確認用（関東付近、雨が無くても透明タイルが返る）
+const PROBE_TILE = { z: 4, x: 14, y: 6 };   // 位置が未設定のときの存在確認用（関東付近）
 const DEFAULT_HOME = { lat: 35.681, lng: 139.767, source: 'default' }; // 東京駅
 const IDLE_RETURN_MS = 60 * 1000;    // 操作後この時間で元の表示に戻す
 const STALE_MS = 25 * 60 * 1000;     // 観測がこれより古ければ警告
 const NIGHT_FROM = 22, NIGHT_TO = 6;
+const MAX_RETRY = 6;                 // 画像の読み込み失敗時の再試行回数
+const RETRY_MS = 15 * 1000;          // 再試行の間隔（15秒、30秒、45秒…と延ばす）
 
 // 気象庁の降水強度の色（タイルのパレットと一致）
 const LEVELS = [
@@ -164,9 +166,8 @@ const layerCache = new Map(); // key -> {layer, loaded}
 let cur = -1;
 let shownKey = null;
 
-// ズーム10より拡大したとき、Leaflet 標準のやり方（256px 画像を CSS で 2〜8 倍に引き伸ばす）だと
-// iPad の Safari では描画サイズの上限を超えてタイルが消えることがある。
-// そこで、親（ズーム10）タイルの該当部分を切り出して 256px のキャンバスに描き、常に等倍で表示する。
+// 元画像が無い拡大率では、元画像の該当部分を切り出して 256px のキャンバスに描き、常に等倍で表示する。
+// （Leaflet 標準のように CSS で何倍にも引き伸ばすと、iPad の Safari では描画上限を超えて消えることがある）
 const parentCache = new Map();
 function getParentTile(src) {
   let p = parentCache.get(src);
@@ -179,25 +180,53 @@ function getParentTile(src) {
   return p;
 }
 
+// 気象庁の雨雲画像に中身があるのは偶数の拡大率（4・6・8・10）だけ。
+// 奇数の拡大率は雨があっても空の透明画像が返るので、1つ下の偶数の拡大率から描く。
+function sourceZoom(z) {
+  if (z >= RAIN_MAX_NATIVE_ZOOM) return RAIN_MAX_NATIVE_ZOOM;
+  return Math.max(4, z % 2 === 0 ? z : z - 1);
+}
+
 const RainLayer = L.TileLayer.extend({
   createTile(coords, done) {
-    const zn = RAIN_MAX_NATIVE_ZOOM;
-    if (coords.z <= zn) return L.TileLayer.prototype.createTile.call(this, coords, done);
+    const zn = sourceZoom(coords.z);
+    if (coords.z === zn) return L.TileLayer.prototype.createTile.call(this, coords, done);
     const tile = document.createElement('canvas');
     tile.width = tile.height = 256;
     tile.setAttribute('role', 'presentation');
     const k = 2 ** (coords.z - zn);
     const size = 256 / k;
     const src = L.Util.template(this._url, { z: zn, x: Math.floor(coords.x / k), y: Math.floor(coords.y / k) });
-    getParentTile(src).then((img) => {
+    let reported = false;
+    const finish = () => { if (!reported) { reported = true; done(null, tile); } };
+    const draw = (attempt) => getParentTile(attempt ? `${src}?retry=${attempt}_${Date.now()}` : src).then((img) => {
       const c = tile.getContext('2d');
       c.imageSmoothingEnabled = false;   // 雨域の境界をぼかさない
+      c.clearRect(0, 0, 256, 256);
       c.drawImage(img, (coords.x % k) * size, (coords.y % k) * size, size, size, 0, 0, 256, 256);
-      done(null, tile);
-    }, () => done(null, tile));          // 画像が無い（雨なし・未配信）ときは空のまま
+      finish();
+    }, () => {
+      finish();                          // まだ配信されていない等。空のまま表示し、少し待って読み直す
+      if (attempt < MAX_RETRY) {
+        setTimeout(() => { if (tile.width && this._map) draw(attempt + 1); }, RETRY_MS * (attempt + 1));
+      }
+    });
+    draw(0);
     return tile;
   },
 });
+
+// 通常タイル（ズーム10以下）の読み込み失敗も、少し待って読み直す。
+// 気象庁の画像は観測時刻の直後だと拡大率ごとに順次公開されるため、最初の読み込みが失敗することがある。
+function retryTile(layer, tile, coords) {
+  const n = (tile._retry || 0) + 1;
+  if (n > MAX_RETRY || tile.tagName !== 'IMG') return;
+  tile._retry = n;
+  setTimeout(() => {
+    if (!layer._map || !tile.parentNode) return;   // 拡大・縮小などで外されたタイルは不要
+    tile.src = layer.getTileUrl(coords) + `?retry=${n}_${Date.now()}`;
+  }, RETRY_MS * n);
+}
 
 function makeLayer(base, valid) {
   const url = `${JMA}/${jmaTime(base)}/none/${jmaTime(valid)}/surf/hrpns/{z}/{x}/{y}.png`;
@@ -212,6 +241,7 @@ function makeLayer(base, valid) {
   const entry = { layer, loaded: false };
   layer.on('loading', () => { entry.loaded = false; });
   layer.on('load', () => { entry.loaded = true; });
+  layer.on('tileerror', (e) => retryTile(layer, e.tile, e.coords));
   // 外したキャンバスのメモリをすぐ解放する（iOS はキャンバス用メモリの上限が厳しい）
   layer.on('tileunload', (e) => { if (e.tile.tagName === 'CANVAS') e.tile.width = e.tile.height = 0; });
   layer.addTo(map);
@@ -289,8 +319,13 @@ function schedule() {
 }
 
 // ---------------------------------------------------------------- 最新時刻の判定と更新
-async function available(t) {
-  const { z, x, y } = PROBE_TILE;
+async function available(t, useHome = true) {
+  // 画像は粗い拡大率から順に公開されるので、最後に公開される「ズーム10・現在地」の画像で確かめる
+  let { z, x, y } = PROBE_TILE;
+  if (home && useHome) {
+    const p = tilePos(home.lat, home.lng, RAIN_MAX_NATIVE_ZOOM);
+    z = RAIN_MAX_NATIVE_ZOOM; x = p.tx; y = p.ty;
+  }
   const bust = '?_=' + Date.now();
   const [a, b] = await Promise.all([
     exists(tileUrl(t, t, z, x, y) + bust),
@@ -299,15 +334,24 @@ async function available(t) {
   return a && b;
 }
 
-async function findLatest(prev) {
+async function findLatest(prev, useHome = true) {
   const start = Math.floor(Date.now() / STEP) * STEP;
   for (let k = 0; k < 24; k++) {
     const t = start - k * STEP;
     if (prev != null && t <= prev) return prev;
-    if (await available(t)) return t;
+    if (await available(t, useHome)) return t;
   }
+  // 現在地が気象庁の配信範囲外などで見つからないときは、関東付近の広域画像で判定し直す
+  if (prev == null && useHome && home) return findLatest(prev, false);
   return prev;
 }
+
+// 気象庁の画像は、観測時刻ごとに拡大率別・予報時間別に数十秒かけて順次公開される。
+// 公開前に取りに行くと 404 が返り、しかもその 404 はブラウザに長期間キャッシュされる
+// （古い Last-Modified 付き・Cache-Control なし）ため、その画像がずっと表示されなくなる。
+// そこで新しい観測を見つけても、全部そろうまで少し待ってから切り替える。
+const GRACE_MS = 55 * 1000;
+let pending = null;
 
 let updating = false;
 async function update() {
@@ -317,6 +361,11 @@ async function update() {
     const t = await findLatest(latest);
     if (t != null && t !== latest) {
       const first = latest == null;
+      if (!first) {
+        if (!pending || pending.t !== t) { pending = { t, at: Date.now() }; return; }
+        if (Date.now() - pending.at < GRACE_MS) return;
+      }
+      pending = null;
       latest = t;
       buildFrames(t);
       if (first || !settings.animate) show(nowIndex());
@@ -366,11 +415,12 @@ function tilePos(lat, lng, z) {
 }
 
 // 現在地付近（約 ±300m）の最大強度。0 = 雨なし、1〜8 = LEVELS、null = 取得失敗
-async function levelAt(base, valid, lat, lng) {
+async function levelAt(base, valid, lat, lng, attempt) {
   const z = RAIN_MAX_NATIVE_ZOOM;
   const { tx, ty, px, py } = tilePos(lat, lng, z);
   let img;
-  try { img = await loadImage(tileUrl(base, valid, z, tx, ty)); } catch (e) { return null; }
+  const bust = attempt ? `?retry=${attempt}_${Date.now()}` : '';
+  try { img = await loadImage(tileUrl(base, valid, z, tx, ty) + bust); } catch (e) { return null; }
   ctx.clearRect(0, 0, 256, 256);
   ctx.drawImage(img, 0, 0);
   const R = 2;
@@ -387,16 +437,22 @@ async function levelAt(base, valid, lat, lng) {
 }
 
 let sampling = 0;
-async function sampleRain() {
+let sampleTimer = null;
+async function sampleRain(attempt = 0) {
   if (latest == null || !home) return;
+  clearTimeout(sampleTimer);
   const token = ++sampling;
   const t = latest;
   const jobs = [];
-  for (let i = 0; i <= FUTURE; i++) jobs.push(levelAt(t, t + i * STEP, home.lat, home.lng));
+  for (let i = 0; i <= FUTURE; i++) jobs.push(levelAt(t, t + i * STEP, home.lat, home.lng, attempt));
   const levels = [];
-  for (const j of jobs) levels.push(await j);   // canvas を共有するので順番に読む
+  for (const j of jobs) levels.push(await j);
   if (token !== sampling) return;
   renderRain(levels);
+  // 一部の画像がまだ配信されていなかったら、少し待って読み直す
+  if (levels.some((l) => l == null) && attempt < MAX_RETRY) {
+    sampleTimer = setTimeout(() => sampleRain(attempt + 1), RETRY_MS);
+  }
 }
 
 function renderRain(levels) {
