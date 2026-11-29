@@ -9,6 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
+const APP_VERSION = '20261129-140143';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -706,6 +707,26 @@ $('btn-reload').addEventListener('click', () => location.reload());
 // iOS Safari は user-scalable=no を無視するので、ページ全体のピンチ拡大を止める（地図のピンチは Leaflet が処理）
 ['gesturestart', 'gesturechange'].forEach((ev) =>
   document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
+
+// ---------------------------------------------------------------- 新しい版への自動更新
+// ホーム画面から開いたアプリは開きっぱなしになり、古いファイルのまま動き続けることがある。
+// 定期的に version.json を確認し、新しい版が公開されていたらファイルを取り直して読み込み直す。
+const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
+let updatingApp = false;
+async function checkAppUpdate() {
+  if (updatingApp || document.body.classList.contains('quake-mode')) return;   // 地震の表示中は切り替えない
+  let v;
+  try { v = (await (await fetch('version.json?_=' + Date.now(), { cache: 'no-store' })).json()).version; } catch (e) { return; }
+  if (!v || v === APP_VERSION) return;
+  updatingApp = true;
+  // 端末に残っている古いファイルを新しいものに置き換えてから読み込み直す
+  await Promise.all([location.href, ...APP_FILES].map((f) => fetch(f, { cache: 'reload' }).catch(() => null)));
+  location.reload();
+}
+$('app-version').textContent = APP_VERSION;
+setInterval(checkAppUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkAppUpdate(); });
+setTimeout(checkAppUpdate, 10 * 1000);
 
 // ---------------------------------------------------------------- 起動
 buildLegend();

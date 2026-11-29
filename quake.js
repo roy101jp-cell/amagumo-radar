@@ -321,7 +321,8 @@ const Quake = (() => {
   function reconnectLater() {
     clearTimeout(wsTimer);
     if (!settings.quake) return;
-    wsTimer = setTimeout(connect, Math.min(60000, 5000 * 2 ** wsRetry++));
+    // 同じ回線からの接続が多いと断られる（429）ので、失敗が続いたら最大5分まで間隔を空ける
+    wsTimer = setTimeout(connect, Math.min(5 * 60000, 5000 * 2 ** wsRetry++));
   }
   function disconnect() {
     clearTimeout(wsTimer);
