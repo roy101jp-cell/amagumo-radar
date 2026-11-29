@@ -316,9 +316,13 @@ body.ui-timeline-hidden #timeline,
 body.ui-legend-hidden:not(.quake-mode) #legend { display: none; }
 
 body.ui-info-mini:not(.quake-mode) #info { width: 250px; right: auto; padding: 10px 12px 12px; }
-body.ui-info-mini:not(.quake-mode) #info .clock-date { margin-left: 10px; }
-body.ui-info-mini:not(.quake-mode) #info .analog { width: 52px; height: 52px; }
-body.ui-info-mini:not(.quake-mode) #info .clock-date { font-size: 15px; }
+body.ui-info-mini:not(.quake-mode) #info .clock-date,
+body.ui-info-clock:not(.quake-mode) #info .clock-date { margin-left: 10px; font-size: 15px; }
+body.ui-info-mini:not(.quake-mode) #info .analog,
+body.ui-info-clock:not(.quake-mode) #info .analog { width: 52px; height: 52px; }
+/* 時計のみ：小さくしたときの時計だけを出し、現在地の雨の欄は出さない */
+body.ui-info-clock:not(.quake-mode) #info { width: auto; right: auto; padding: 10px 14px 10px 10px; }
+body.ui-info-clock:not(.quake-mode) #info .rain { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain { margin-top: 8px; padding-top: 8px; }
 body.ui-info-mini:not(.quake-mode) #info .rain-label { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain-head { font-size: 16px; }
@@ -355,6 +359,7 @@ body.ui-legend-mini #legend .sw { width: 13px; height: 8px; }
 }
 .seg button:first-child { border-left: 0; }
 .seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
+@media (max-width: 380px) { .seg button { padding: 8px 8px; font-size: 13px; } }
 
 /* 狭い画面（iPhone 縦）で「小さく」「隠す」にしたときの凡例の位置 */
 @media (max-width: 560px) {

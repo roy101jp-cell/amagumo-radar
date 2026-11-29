@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261129-175530';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261129-224832';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -603,7 +603,7 @@ let clockTouchUntil = 0;
 function applyClockSize() {
   if (!$('settings').classList.contains('hidden')) clockTouchUntil = Date.now() + IDLE_RETURN_MS;
   const quake = document.body.classList.contains('quake-mode');
-  const mini = settings.ui.info === 'mini' && !quake;
+  const mini = (settings.ui.info === 'mini' || settings.ui.info === 'clock') && !quake;
   $('info').classList.toggle('compact', rainSoon || quake || mini || Date.now() < clockTouchUntil);
 }
 document.addEventListener('pointerdown', () => { clockTouchUntil = Date.now() + IDLE_RETURN_MS; applyClockSize(); }, { passive: true });
@@ -683,7 +683,7 @@ $('opt-mapcolor').addEventListener('input', (e) => {
 // 画面の部品の表示切り替え
 function applyUi() {
   for (const part of ['info', 'timeline', 'legend']) {
-    for (const v of ['mini', 'hidden']) document.body.classList.toggle(`ui-${part}-${v}`, settings.ui[part] === v);
+    for (const v of ['mini', 'clock', 'hidden']) document.body.classList.toggle(`ui-${part}-${v}`, settings.ui[part] === v);
   }
   document.querySelectorAll('.seg').forEach((seg) => {
     seg.querySelectorAll('button').forEach((b) => {
