@@ -107,7 +107,8 @@ const Quake = (() => {
     map.stop();
     map.fitBounds(current.bounds, {
       paddingTopLeft: side ? [r.right + 20, 30] : [30, r.bottom + 20],
-      paddingBottomRight: [lg.width + 40, 50],
+      // 凡例が右下の縦長なら右側を、iPhone のように下に横長で置かれていれば下側を空ける
+      paddingBottomRight: !lg.width ? [30, 40] : lg.width > innerWidth * 0.5 ? [30, innerHeight - lg.top + 20] : [lg.width + 40, 50],
       maxZoom: current.maxZoom || 8,
     });
   }
