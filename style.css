@@ -152,6 +152,44 @@ body { position: fixed; inset: 0; }
 #legend .lg-row { display: flex; align-items: center; gap: 8px; line-height: 1.55; }
 #legend .sw { width: 22px; height: 12px; border-radius: 3px; flex: none; }
 
+/* ---------- 地震 ---------- */
+.quake-mode #info .rain,
+.quake-mode #timeline,
+.quake-mode .leaflet-rain-pane { display: none; }
+.quake { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.q-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
+.q-kind { font-size: 15px; font-weight: 700; color: #1b1200; background: var(--warn); padding: 3px 10px; border-radius: 6px; }
+.quake.eew .q-kind { background: #ff2d3d; color: #fff; }
+.q-alert { margin-top: 10px; font-size: 26px; font-weight: 800; color: #ff5c69; line-height: 1.25; }
+.q-main { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.q-text { min-width: 0; }
+.q-label { font-size: 13px; color: var(--muted); }
+.q-place { font-size: 22px; font-weight: 700; line-height: 1.3; }
+.q-meta { font-size: 16px; color: var(--muted); margin-top: 2px; }
+.q-here { margin-top: 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.q-note { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.q-areas { margin-top: 12px; font-size: 16px; line-height: 1.5; max-height: 7.5em; overflow: hidden; }
+.q-close { margin-top: 14px; width: 100%; }
+.q-src { margin-top: 8px; font-size: 11px; color: var(--muted); text-align: right; }
+
+/* 震度の札（地図と情報欄で共通） */
+.qi {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 4px;
+  font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap;
+  border: 1px solid rgba(0, 0, 0, 0.45); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.qi.wide { width: 32px; font-size: 12px; }
+.qi.small { width: 26px; height: 26px; font-size: 15px; }
+.qi.small.wide { width: 40px; font-size: 14px; }
+.qi.big { flex: none; width: 72px; height: 72px; border-radius: 12px; font-size: 44px; border-width: 2px; }
+.qi.big.wide { width: 96px; font-size: 32px; }
+.epi { width: 40px; height: 40px; overflow: visible; }
+.epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
+
+#opt-quake { font: inherit; font-size: 16px; padding: 6px 8px; border-radius: 8px; color: var(--text); background: rgba(255,255,255,0.10); border: 1px solid var(--line); }
+#opt-quake option { color: #000; }
+
 /* ---------- 現在地マーカー ---------- */
 .here { position: relative; width: 22px; height: 22px; }
 .here::before, .here::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }

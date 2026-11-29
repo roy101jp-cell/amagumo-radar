@@ -44,8 +44,9 @@ const store = {
     try { localStorage.setItem('amagumo.' + key, JSON.stringify(val)); } catch (e) { /* 保存できなくても動作は継続 */ }
   },
 };
+// quake：地震の画面に切り替える最大震度（0 = 表示しない、1〜3）
 // mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
-const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15 }, store.get('settings', {}));
+const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3 }, store.get('settings', {}));
 const saveSettings = () => store.set('settings', settings);
 let home = store.get('home', null);
 
@@ -161,7 +162,7 @@ let lastTouch = 0;
 setInterval(() => {
   if (lastTouch && Date.now() - lastTouch > IDLE_RETURN_MS && $('settings').classList.contains('hidden')) {
     lastTouch = 0;
-    goHome();
+    if (document.body.classList.contains('quake-mode')) Quake.fit(); else goHome();
   }
 }, 5000);
 
@@ -581,7 +582,8 @@ let rainSoon = false;
 let clockTouchUntil = 0;
 function applyClockSize() {
   if (!$('settings').classList.contains('hidden')) clockTouchUntil = Date.now() + IDLE_RETURN_MS;
-  $('info').classList.toggle('compact', rainSoon || Date.now() < clockTouchUntil);
+  const quake = document.body.classList.contains('quake-mode');
+  $('info').classList.toggle('compact', rainSoon || quake || Date.now() < clockTouchUntil);
 }
 document.addEventListener('pointerdown', () => { clockTouchUntil = Date.now() + IDLE_RETURN_MS; applyClockSize(); }, { passive: true });
 
@@ -637,6 +639,7 @@ function openSettings() {
   $('opt-night').checked = settings.nightDim;
   $('opt-opacity').value = settings.opacity;
   $('opt-mapcolor').value = settings.mapColor;
+  $('opt-quake').value = String(settings.quake);
   renderHomeInfo();
   renderWake();
   $('settings').classList.remove('hidden');
@@ -655,6 +658,9 @@ $('opt-opacity').addEventListener('input', (e) => {
 });
 $('opt-mapcolor').addEventListener('input', (e) => {
   settings.mapColor = parseFloat(e.target.value); saveSettings(); applyMapColor();
+});
+$('opt-quake').addEventListener('change', (e) => {
+  Quake.setLevel(parseInt(e.target.value, 10)); saveSettings();
 });
 $('btn-play').addEventListener('click', () => {
   settings.animate = !settings.animate; saveSettings();
