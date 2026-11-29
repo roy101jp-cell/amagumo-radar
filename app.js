@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261129-140143';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261129-141700';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -117,6 +117,23 @@ const hereMarker = L.marker([0, 0], {
   icon: L.divIcon({ className: '', html: '<div class="here"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }),
   interactive: false,
   keyboard: false,
+});
+
+// 現在地のマークは普段は点灯。地図が動いている間だけ点滅し、止まったらその回の点滅が終わった時点で点灯に戻る
+let moving = false;
+const hereEl = () => { const m = hereMarker.getElement(); return m && m.querySelector('.here'); };
+map.on('movestart zoomstart', () => {
+  moving = true;
+  const el = hereEl();
+  if (el) el.classList.add('pulse');
+});
+map.on('moveend', () => {
+  moving = false;
+  const el = hereEl();
+  if (!el || !el.classList.contains('pulse')) return;
+  const stop = () => { if (!moving) el.classList.remove('pulse'); };
+  el.addEventListener('animationiteration', stop, { once: true });
+  setTimeout(stop, 1700);   // 念のため（アニメーションの通知が来ないときも点灯に戻す）
 });
 
 function setHome(lat, lng, source) {
