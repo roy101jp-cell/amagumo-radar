@@ -54,13 +54,34 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 }
 /* アナログ時計：普段は大きく、雨が近いときと操作中は小さく */
 .clock { display: flex; flex-direction: column; align-items: center; }
-.clock-date { margin-top: 8px; }
+.clock-side { margin-top: 8px; text-align: center; }
 .analog { display: block; width: 240px; height: 240px; transition: width 0.45s ease, height 0.45s ease; }
 .clock-date { font-size: 22px; font-weight: 600; }
 #info.compact .clock { flex-direction: row; }
-#info.compact .clock-date { margin-top: 0; margin-left: 16px; }
+#info.compact .clock-side { margin-top: 0; margin-left: 16px; text-align: left; }
 #info.compact .analog { width: 84px; height: 84px; }
 #info.compact .clock-date { font-size: 19px; }
+/* 今の気温（近くのアメダス） */
+.wx-now { margin-top: 2px; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.wx-now .u { font-size: 0.6em; margin-left: 2px; color: var(--muted); }
+#info.compact .wx-now { font-size: 22px; margin-top: 0; }
+
+/* 天気予報（今日・明日） */
+.wx { display: flex; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wx-day { flex: 1 1 0; min-width: 0; }
+.wx-day + .wx-day { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); }
+.wx-lbl { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-name { margin-left: 6px; font-weight: 400; font-size: 13px; color: var(--muted); }
+.wx-row { display: flex; align-items: center; margin-top: 4px; }
+.wx-ic { flex: none; width: 52px; height: 36px; margin-right: 8px; }
+.wx-nums { min-width: 0; }
+.wx-t { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wx-t .hi { color: #ff8a80; }
+.wx-t .lo { color: #8ab8ff; }
+.wx-t .sep { margin: 0 3px; color: var(--muted); font-weight: 400; }
+.wx-pop { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.wx-pop:empty { display: none; }
+.wx-nums > .wx-pop:first-child { font-size: 16px; }   /* 気温が無い（今夜）ときは降水確率を大きめに */
 #info.compact .nums, #info.compact .tick.minor { display: none; }
 
 .face { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
@@ -81,6 +102,10 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 .dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: #5b6577; box-shadow: 0 0 0 2px rgba(255,255,255,0.25); }
 .rain-sub { margin-top: 4px; font-size: 16px; color: var(--muted); }
 .rain-sub:empty { display: none; }
+.rain-thunder { display: flex; align-items: center; margin-top: 6px; font-size: 16px; font-weight: 700; color: #ffd54a; }
+.rain-thunder .th-sw { margin-right: 8px; width: 22px; height: 14px; border-radius: 3px; }
+/* 雷の縞模様（地図の描き方と合わせる） */
+.th-sw { background: repeating-linear-gradient(135deg, var(--c) 0 3px, rgba(30, 20, 40, 0.6) 3px 6px); }
 .rain-forecast { margin-top: 8px; font-size: 19px; line-height: 1.4; }
 .rain-forecast .muted { color: var(--muted); font-size: 16px; }
 
@@ -162,8 +187,11 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 
 /* ---------- 地震 ---------- */
 .quake-mode #info .rain,
+.quake-mode #info .wx,
 .quake-mode #timeline,
-.quake-mode .leaflet-rain-pane { display: none; }
+.quake-mode .leaflet-rain-pane,
+.quake-mode .leaflet-thunder-pane,
+.frame-not-now .leaflet-thunder-pane { display: none; }
 .quake { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .q-head > * + * { margin-left: 10px; }
 .q-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: var(--muted); }
@@ -199,13 +227,39 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake {
+#opt-quake, #opt-warn {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option { color: #000; }
+#opt-quake option, #opt-warn option { color: #000; }
+
+/* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
+.warn {
+  position: absolute; z-index: 1000;
+  top: calc(var(--sat) + var(--gap) + 60px); right: calc(var(--sar) + var(--gap));
+  display: flex; flex-direction: column; align-items: flex-end; max-width: 40vw;
+  cursor: pointer;
+}
+.warn > * + * { margin-top: 6px; }
+.warn-area {
+  font-size: 13px; padding: 3px 10px; border-radius: 999px; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line);
+}
+.wchip {
+  padding: 6px 12px; border-radius: 10px; font-size: 17px; font-weight: 800; white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35); border: 1px solid rgba(0, 0, 0, 0.25);
+}
+.wchip.w2 { background: #f2e700; color: #1b1600; }               /* 注意報 */
+.wchip.w3 { background: #ff2800; color: #fff; }                  /* 警報 */
+.wchip.w4 { background: #aa00aa; color: #fff; }                  /* 危険警報 */
+.wchip.w5 { background: #0c000c; color: #fff; border-color: #ff4bff; box-shadow: 0 0 0 2px #aa00aa, 0 3px 12px rgba(0,0,0,0.4); }  /* 特別警報 */
+
+/* ---------- 雷 ---------- */
+.leaflet-pane.leaflet-thunder-pane { pointer-events: none; }
+#legend .lg-th { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+body.has-thunder:not(.quake-mode):not(.frame-not-now) #legend .lg-th { display: block; }
 
 /* ---------- 現在地マーカー ---------- */
 .here { position: relative; width: 22px; height: 22px; }
@@ -286,10 +340,17 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
   #legend {
     bottom: calc(var(--sab) + var(--gap) + 104px);
   }
+  /* 右上のボタンが縦に並ぶので、その下に置く。時計欄に重ならない幅にする */
+  .warn { top: calc(var(--sat) + var(--gap) + 108px); max-width: 128px; }
+  .wchip { font-size: 13px; padding: 5px 7px; white-space: normal; text-align: center; letter-spacing: -0.02em; }
 }
 @media (max-width: 560px) {
   #info { right: calc(var(--sar) + var(--gap)); top: calc(var(--sat) + var(--gap) + 60px); padding: 12px 14px; }
-  .analog { width: 140px; height: 140px; }
+  /* 画面が小さいので、時計の横に日付と気温を並べて縦の長さを抑える */
+  .clock { flex-direction: row; justify-content: center; }
+  .clock-side { margin: 0 0 0 16px; text-align: left; }
+  .analog { width: 120px; height: 120px; }
+  .wx-now { font-size: 26px; }
   #info.compact .analog { width: 64px; height: 64px; }
   .rain-head { font-size: 20px; }
   .rain-forecast { font-size: 16px; }
@@ -304,6 +365,39 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
   #legend .lg-title { margin: 0 0 0 4px; }
   #legend .lg-row { flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; line-height: 1.2; white-space: nowrap; }
   #legend .sw { width: 80%; max-width: 26px; height: 10px; margin: 0 0 3px; }
+  #legend { flex-wrap: wrap; }
+  #legend .lg-row { min-width: 1px; }   /* 雷の行が雨の行と同じ段に詰め込まれず、次の段に回るように */
+  body.has-thunder:not(.quake-mode):not(.frame-not-now) #legend .lg-th {
+    display: flex; flex-direction: row-reverse; flex-basis: 100%; align-items: flex-end; margin-top: 5px; padding-top: 4px;
+  }
+  #legend .lg-th .lg-row { white-space: normal; text-align: center; }
+  /* 警報・注意報は右上のボタンの下に横一列で出し、時計欄はその分下げる */
+  .warn {
+    top: calc(var(--sat) + var(--gap) + 58px); left: calc(var(--sal) + var(--gap)); right: calc(var(--sar) + var(--gap));
+    max-width: none; flex-direction: row; align-items: center; overflow: hidden;
+  }
+  .warn > * + * { margin-top: 0; margin-left: 6px; }
+  .wchip { font-size: 14px; padding: 4px 8px; flex: none; white-space: nowrap; }
+  .warn-area { flex: none; font-size: 12px; }
+  body.has-warn #info { top: calc(var(--sat) + var(--gap) + 98px); }
+  .wx-ic { width: 44px; height: 30px; }
+  .wx-t { font-size: 18px; }
+}
+/* 縦が短い iPhone（SE 第1世代など）：時計欄の縦の長さをさらに詰める */
+@media (max-width: 560px) and (max-height: 600px) {
+  .analog { width: 96px; height: 96px; }
+  .clock-date { font-size: 18px; }
+  .wx-now { font-size: 22px; }
+  .wx, .rain { margin-top: 8px; padding-top: 8px; }
+  .wx-lbl { font-size: 13px; }
+  .wx-ic { width: 36px; height: 25px; margin-right: 6px; }
+  .wx-t { font-size: 16px; }
+  .rain-label { display: none; }
+  .rain-head { font-size: 17px; }
+  .rain-forecast { font-size: 14px; margin-top: 4px; }
+  .rain-forecast .muted { font-size: 13px; }
+  .strip-wrap { margin-top: 6px; }
+  .strip { height: 12px; }
 }
 @media (max-width: 380px) {   /* iPhone SE（第1世代）など */
   #legend .lg-title { display: none; }
@@ -316,14 +410,17 @@ body.ui-timeline-hidden #timeline,
 body.ui-legend-hidden:not(.quake-mode) #legend { display: none; }
 
 body.ui-info-mini:not(.quake-mode) #info { width: 250px; right: auto; padding: 10px 12px 12px; }
-body.ui-info-mini:not(.quake-mode) #info .clock-date,
-body.ui-info-clock:not(.quake-mode) #info .clock-date { margin-left: 10px; font-size: 15px; }
+body.ui-info-mini:not(.quake-mode) #info .clock-side,
+body.ui-info-clock:not(.quake-mode) #info .clock-side { margin-left: 10px; }
+body.ui-info-mini:not(.quake-mode) #info .clock-date { font-size: 15px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-now { font-size: 17px; }
 body.ui-info-mini:not(.quake-mode) #info .analog,
 body.ui-info-clock:not(.quake-mode) #info .analog { width: 52px; height: 52px; }
 /* 時計のみ：小さくしたときの時計だけを出し、現在地の雨の欄は出さない */
 body.ui-info-clock:not(.quake-mode) #info { width: auto; right: auto; padding: 10px; }
 body.ui-info-clock:not(.quake-mode) #info .rain,
-body.ui-info-clock:not(.quake-mode) #info .clock-date { display: none; }
+body.ui-info-clock:not(.quake-mode) #info .wx,
+body.ui-info-clock:not(.quake-mode) #info .clock-side { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain { margin-top: 8px; padding-top: 8px; }
 body.ui-info-mini:not(.quake-mode) #info .rain-label { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain-head { font-size: 16px; }
@@ -335,6 +432,17 @@ body.ui-info-mini:not(.quake-mode) #info .rain-forecast .muted { font-size: 12px
 body.ui-info-mini:not(.quake-mode) #info .strip-wrap { margin-top: 7px; }
 body.ui-info-mini:not(.quake-mode) #info .strip { height: 10px; gap: 2px; }
 body.ui-info-mini:not(.quake-mode) #info .strip-labels { font-size: 10px; margin-top: 2px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-thunder { font-size: 12px; margin-top: 3px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-thunder .th-sw { width: 16px; height: 10px; margin-right: 6px; }
+body.ui-info-mini:not(.quake-mode) #info .wx { margin-top: 8px; padding-top: 8px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-day + .wx-day { margin-left: 8px; padding-left: 8px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-lbl { font-size: 12px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-name { display: none; }
+body.ui-info-mini:not(.quake-mode) #info .wx-row { margin-top: 2px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-ic { width: 36px; height: 25px; margin-right: 6px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-t { font-size: 14px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-t .sep { margin: 0 2px; }
+body.ui-info-mini:not(.quake-mode) #info .wx-pop { font-size: 11px; }
 
 /* 部品を透かす（少し・半分・多め）。透かすほど背景を薄くし、文字は影で読みやすくする */
 body.ui-info-a1:not(.quake-mode) #info, body.ui-timeline-a1 #timeline, body.ui-legend-a1:not(.quake-mode) #legend {

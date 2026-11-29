@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261129-225441';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261129-233215';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -34,6 +34,13 @@ const LEVELS = [
   { rgb: [255, 40, 0],    hex: '#FF2800', range: '50〜80', name: '非常に激しい雨' },
   { rgb: [180, 0, 104],   hex: '#B40068', range: '80以上', name: '猛烈な雨' },
 ];
+// 雷ナウキャストの活動度 1〜4 の色（タイルの色）。地図には縞模様に描き直して雨雲と見分ける
+const THUNDER = [
+  { rgb: [250, 245, 0], hex: '#FAF500', name: '雷の可能性あり' },
+  { rgb: [255, 153, 0], hex: '#FF9900', name: '雷あり' },
+  { rgb: [255, 40, 0],  hex: '#FF2800', name: 'やや激しい雷' },
+  { rgb: [180, 0, 104], hex: '#B40068', name: '激しい雷' },
+];
 
 // ---------------------------------------------------------------- 保存
 const store = {
@@ -47,7 +54,9 @@ const store = {
 };
 // quake：地震の画面に切り替える最大震度（0 = 表示しない、1〜3）
 // mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
-const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3 }, store.get('settings', {}));
+// wx：天気予報と気温を出す ／ warn：警報・注意報（all = 注意報も、warn = 警報以上、off = 出さない） ／ thunder：雷を出す
+const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
+  wx: true, warn: 'all', thunder: true }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
@@ -321,6 +330,7 @@ function show(i) {
     if (prev) prev.layer.setOpacity(0);
   }
   ensureLayer(f).layer.setOpacity(settings.opacity);
+  document.body.classList.toggle('frame-not-now', f.offset !== 0);   // 雷は「現在」のコマでだけ出す
   shownKey = f.key;
   cur = i;
   renderTimeline();
@@ -569,7 +579,11 @@ function buildLegend() {
   const el = $('legend');
   el.innerHTML = '<div class="lg-title">mm/h</div>' +
     LEVELS.slice().reverse().map((lv) =>
-      `<div class="lg-row"><span class="sw" style="background:${lv.hex}"></span>${lv.range}</div>`).join('');
+      `<div class="lg-row"><span class="sw" style="background:${lv.hex}"></span>${lv.range}</div>`).join('') +
+    // 雷（どこかで雷が出ているときだけ表示）
+    '<div class="lg-th"><div class="lg-title">雷</div>' +
+    THUNDER.slice().reverse().map((t) =>
+      `<div class="lg-row"><span class="sw th-sw" style="--c:${t.hex}"></span>${t.name}</div>`).join('') + '</div>';
 }
 
 // ---------------------------------------------------------------- アナログ時計
@@ -730,7 +744,7 @@ $('btn-reload').addEventListener('click', () => location.reload());
 // ---------------------------------------------------------------- 新しい版への自動更新
 // ホーム画面から開いたアプリは開きっぱなしになり、古いファイルのまま動き続けることがある。
 // 定期的に version.json を確認し、新しい版が公開されていたらファイルを取り直して読み込み直す。
-const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
+const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'wx-split.js', 'weather.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
 let updatingApp = false;
 async function checkAppUpdate() {
   if (updatingApp || document.body.classList.contains('quake-mode')) return;   // 地震の表示中は切り替えない
