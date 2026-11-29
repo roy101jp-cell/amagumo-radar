@@ -321,8 +321,9 @@ body.ui-info-clock:not(.quake-mode) #info .clock-date { margin-left: 10px; font-
 body.ui-info-mini:not(.quake-mode) #info .analog,
 body.ui-info-clock:not(.quake-mode) #info .analog { width: 52px; height: 52px; }
 /* 時計のみ：小さくしたときの時計だけを出し、現在地の雨の欄は出さない */
-body.ui-info-clock:not(.quake-mode) #info { width: auto; right: auto; padding: 10px 14px 10px 10px; }
-body.ui-info-clock:not(.quake-mode) #info .rain { display: none; }
+body.ui-info-clock:not(.quake-mode) #info { width: auto; right: auto; padding: 10px; }
+body.ui-info-clock:not(.quake-mode) #info .rain,
+body.ui-info-clock:not(.quake-mode) #info .clock-date { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain { margin-top: 8px; padding-top: 8px; }
 body.ui-info-mini:not(.quake-mode) #info .rain-label { display: none; }
 body.ui-info-mini:not(.quake-mode) #info .rain-head { font-size: 16px; }
@@ -334,6 +335,26 @@ body.ui-info-mini:not(.quake-mode) #info .rain-forecast .muted { font-size: 12px
 body.ui-info-mini:not(.quake-mode) #info .strip-wrap { margin-top: 7px; }
 body.ui-info-mini:not(.quake-mode) #info .strip { height: 10px; gap: 2px; }
 body.ui-info-mini:not(.quake-mode) #info .strip-labels { font-size: 10px; margin-top: 2px; }
+
+/* 部品を透かす（少し・半分・多め）。透かすほど背景を薄くし、文字は影で読みやすくする */
+body.ui-info-a1:not(.quake-mode) #info, body.ui-timeline-a1 #timeline, body.ui-legend-a1:not(.quake-mode) #legend {
+  background: rgba(16, 22, 34, 0.55);
+}
+body.ui-info-a2:not(.quake-mode) #info, body.ui-timeline-a2 #timeline, body.ui-legend-a2:not(.quake-mode) #legend {
+  background: rgba(16, 22, 34, 0.30); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+body.ui-info-a3:not(.quake-mode) #info, body.ui-timeline-a3 #timeline, body.ui-legend-a3:not(.quake-mode) #legend {
+  background: rgba(16, 22, 34, 0.08); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: none; border-color: rgba(255, 255, 255, 0.08);
+  text-shadow: 0 0 2px #000, 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+/* 時計の針と目盛りにも影をつけて、地図の上でも見えるようにする */
+body.ui-info-a2:not(.quake-mode) #analog, body.ui-info-a3:not(.quake-mode) #analog { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.8)); }
+/* 白い地図の上でも針が見えるよう、文字盤の円だけは暗めに残す */
+body.ui-info-a2:not(.quake-mode) #analog .face { fill: rgba(16, 22, 34, 0.40); }
+body.ui-info-a3:not(.quake-mode) #analog .face { fill: rgba(16, 22, 34, 0.55); }
 
 body.ui-timeline-mini #btn-play { margin-right: 8px; }
 body.ui-timeline-mini #timeline { padding: 5px 14px 5px 5px; bottom: calc(var(--sab) + var(--gap)); }

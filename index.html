@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261129-224832">
+  <link rel="stylesheet" href="style.css?v=20261129-225441">
 </head>
 <body>
   <div id="map"></div>
@@ -102,6 +102,17 @@
       </div>
 
       <div class="group">
+        <div class="group-title">部品を透かす<span class="note">（地図や雨雲が透けて見えます）</span></div>
+        <div class="seg-row"><span>時計と現在地の雨</span>
+          <div class="seg" data-ui="info-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
+        <div class="seg-row"><span>再生ボタンと時刻</span>
+          <div class="seg" data-ui="timeline-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
+        <div class="seg-row"><span>降水量の凡例</span>
+          <div class="seg" data-ui="legend-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
+        <div class="note">地震のときは、地震の情報と震度の凡例は透かさずに表示します。</div>
+      </div>
+
+      <div class="group">
         <div class="group-title">表示位置</div>
         <div id="home-info" class="note"></div>
         <div class="btns">
@@ -128,8 +139,8 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261129-224832"></script>
-  <script src="quake-areas.js?v=20261129-224832"></script>
-  <script src="quake.js?v=20261129-224832"></script>
+  <script src="app.js?v=20261129-225441"></script>
+  <script src="quake-areas.js?v=20261129-225441"></script>
+  <script src="quake.js?v=20261129-225441"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261129-224832';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261129-225441';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -48,8 +48,9 @@ const store = {
 // quake：地震の画面に切り替える最大震度（0 = 表示しない、1〜3）
 // mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
 const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3 }, store.get('settings', {}));
-// ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、hidden = 隠す）
-settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal' }, settings.ui);
+// ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
+//     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
+settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
 const saveSettings = () => store.set('settings', settings);
 let home = store.get('home', null);
 
@@ -684,6 +685,7 @@ $('opt-mapcolor').addEventListener('input', (e) => {
 function applyUi() {
   for (const part of ['info', 'timeline', 'legend']) {
     for (const v of ['mini', 'clock', 'hidden']) document.body.classList.toggle(`ui-${part}-${v}`, settings.ui[part] === v);
+    for (const a of ['1', '2', '3']) document.body.classList.toggle(`ui-${part}-a${a}`, settings.ui[part + '-a'] === a);
   }
   document.querySelectorAll('.seg').forEach((seg) => {
     seg.querySelectorAll('button').forEach((b) => {
