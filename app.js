@@ -47,6 +47,8 @@ const store = {
 // quake：地震の画面に切り替える最大震度（0 = 表示しない、1〜3）
 // mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
 const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3 }, store.get('settings', {}));
+// ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、hidden = 隠す）
+settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal' }, settings.ui);
 const saveSettings = () => store.set('settings', settings);
 let home = store.get('home', null);
 
@@ -583,7 +585,8 @@ let clockTouchUntil = 0;
 function applyClockSize() {
   if (!$('settings').classList.contains('hidden')) clockTouchUntil = Date.now() + IDLE_RETURN_MS;
   const quake = document.body.classList.contains('quake-mode');
-  $('info').classList.toggle('compact', rainSoon || quake || Date.now() < clockTouchUntil);
+  const mini = settings.ui.info === 'mini' && !quake;
+  $('info').classList.toggle('compact', rainSoon || quake || mini || Date.now() < clockTouchUntil);
 }
 document.addEventListener('pointerdown', () => { clockTouchUntil = Date.now() + IDLE_RETURN_MS; applyClockSize(); }, { passive: true });
 
@@ -659,6 +662,27 @@ $('opt-opacity').addEventListener('input', (e) => {
 $('opt-mapcolor').addEventListener('input', (e) => {
   settings.mapColor = parseFloat(e.target.value); saveSettings(); applyMapColor();
 });
+// 画面の部品の表示切り替え
+function applyUi() {
+  for (const part of ['info', 'timeline', 'legend']) {
+    for (const v of ['mini', 'hidden']) document.body.classList.toggle(`ui-${part}-${v}`, settings.ui[part] === v);
+  }
+  document.querySelectorAll('.seg').forEach((seg) => {
+    seg.querySelectorAll('button').forEach((b) => {
+      const on = settings.ui[seg.dataset.ui] === b.dataset.v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  });
+  applyClockSize();
+}
+document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  settings.ui[seg.dataset.ui] = b.dataset.v;
+  saveSettings();
+  applyUi();
+}));
 $('opt-quake').addEventListener('change', (e) => {
   Quake.setLevel(parseInt(e.target.value, 10)); saveSettings();
 });
@@ -686,6 +710,7 @@ $('btn-reload').addEventListener('click', () => location.reload());
 // ---------------------------------------------------------------- 起動
 buildLegend();
 buildClockFace();
+applyUi();
 renderPlay();
 clockLoop();
 

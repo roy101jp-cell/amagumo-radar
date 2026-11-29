@@ -274,3 +274,45 @@ body { position: fixed; inset: 0; }
   #topright { flex-direction: row; left: calc(var(--sal) + var(--gap)); justify-content: flex-end; }
   #legend { font-size: 11px; padding: 8px; }
 }
+
+/* ---------- 画面の部品：小さく・隠す（設定で切り替え。地震のときは時計欄と凡例を必ず表示） ---------- */
+body.ui-info-hidden:not(.quake-mode) #info,
+body.ui-timeline-hidden #timeline,
+body.ui-legend-hidden:not(.quake-mode) #legend { display: none; }
+
+body.ui-info-mini:not(.quake-mode) #info { width: 250px; right: auto; padding: 10px 12px 12px; }
+body.ui-info-mini:not(.quake-mode) #info .clock { gap: 10px; }
+body.ui-info-mini:not(.quake-mode) #info .analog { width: 52px; height: 52px; }
+body.ui-info-mini:not(.quake-mode) #info .clock-date { font-size: 15px; }
+body.ui-info-mini:not(.quake-mode) #info .rain { margin-top: 8px; padding-top: 8px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-label { display: none; }
+body.ui-info-mini:not(.quake-mode) #info .rain-head { font-size: 16px; gap: 7px; }
+body.ui-info-mini:not(.quake-mode) #info .dot { width: 11px; height: 11px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-sub { font-size: 12px; margin-top: 2px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-forecast { font-size: 13px; margin-top: 4px; }
+body.ui-info-mini:not(.quake-mode) #info .rain-forecast .muted { font-size: 12px; }
+body.ui-info-mini:not(.quake-mode) #info .strip-wrap { margin-top: 7px; }
+body.ui-info-mini:not(.quake-mode) #info .strip { height: 10px; gap: 2px; }
+body.ui-info-mini:not(.quake-mode) #info .strip-labels { font-size: 10px; margin-top: 2px; }
+
+body.ui-timeline-mini #timeline { padding: 5px 14px 5px 5px; gap: 8px; bottom: calc(var(--sab) + var(--gap)); }
+body.ui-timeline-mini #btn-play { width: 30px; height: 30px; font-size: 12px; }
+body.ui-timeline-mini #tl-time { font-size: 16px; }
+body.ui-timeline-mini .tag { font-size: 11px; padding: 1px 6px; }
+body.ui-timeline-mini .tl-label { margin-bottom: 3px; }
+body.ui-timeline-mini .tl-track { height: 6px; }
+
+body.ui-legend-mini #legend { font-size: 10px; padding: 6px 8px; bottom: calc(var(--sab) + var(--gap)); }
+body.ui-legend-mini #legend .lg-title { margin-bottom: 3px; }
+body.ui-legend-mini #legend .lg-row { gap: 5px; line-height: 1.4; }
+body.ui-legend-mini #legend .sw { width: 13px; height: 8px; }
+
+/* 設定画面の切り替えボタン */
+.seg-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; font-size: 16px; }
+.seg { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button {
+  font: inherit; font-size: 14px; color: var(--text); background: rgba(255,255,255,0.06);
+  border: 0; border-left: 1px solid var(--line); padding: 8px 11px; cursor: pointer;
+}
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--accent); color: #fff; font-weight: 700; }
