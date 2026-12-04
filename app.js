@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261129-233215';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261205-064106';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -55,8 +55,10 @@ const store = {
 // quake：地震の画面に切り替える最大震度（0 = 表示しない、1〜3）
 // mapColor：地図の色の濃さ（0 = 白黒、1 = 元の色）。道路の緑や海の水色で雨雲が見えにくくならないよう、標準は薄めにする
 // wx：天気予報と気温を出す ／ warn：警報・注意報（all = 注意報も、warn = 警報以上、off = 出さない） ／ thunder：雷を出す
+// calm：雨の何時間前に雨雲レーダーへ切り替えるか（'1'・'3'・'6'、'off' = いつも雨雲レーダー）。それ以外は天気の画面
+// calmBg：天気の画面の背景（sat = ひまわりの雲の画像、map = 地図） ／ calmZoom：天気の画面の地図の拡大率
 const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
-  wx: true, warn: 'all', thunder: true }, store.get('settings', {}));
+  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6 }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
@@ -156,6 +158,7 @@ function setHome(lat, lng, source) {
 }
 function goHome(animate = true) {
   if (!home) return;
+  if (typeof Calm !== 'undefined' && Calm.active) { Calm.view(animate); return; }   // 天気の画面では雲の画像を広く見せる
   map.setView([home.lat, home.lng], settings.zoom, { animate });
 }
 
@@ -340,7 +343,8 @@ let animTimer = null;
 function schedule() {
   clearTimeout(animTimer);
   if (!frames.length) return;
-  if (!settings.animate) { show(nowIndex()); renderPlay(); return; }
+  // 天気の画面では動かさず、現在の雨雲だけを出す
+  if (!settings.animate || document.body.classList.contains('calm-mode')) { show(nowIndex()); renderPlay(); return; }
   ensureAll();
   const f = frames[cur];
   const delay = !f ? 0 : cur === frames.length - 1 ? 2500 : f.offset === 0 ? 2000 : 450;
@@ -410,6 +414,7 @@ async function update() {
       else if (cur >= frames.length) show(nowIndex());
       schedule();
       sampleRain();
+      if (typeof Calm !== 'undefined') Calm.refresh();
     }
   } finally {
     updating = false;
@@ -529,7 +534,9 @@ function renderRain(levels) {
   }
   // 今降っている、または1時間以内に降る予報なら、時計を小さくして雨の情報と地図を見やすくする
   rainSoon = levels.some((l) => l > 0);
+  lastLevels = levels;
   applyClockSize();
+  if (typeof Calm !== 'undefined') Calm.recheck();
 
   $('rain-title').textContent = title;
   $('rain-sub').textContent = sub;
@@ -614,23 +621,28 @@ function buildClockFace() {
 
 // 時計を小さくする条件：雨が近い、または画面を触ってから IDLE_RETURN_MS 以内（設定画面を開いている間も）
 let rainSoon = false;
+let lastLevels = null;   // 現在地の雨の強さ（今〜60分後、5分ごと）。天気の画面の切り替えにも使う
 let clockTouchUntil = 0;
 function applyClockSize() {
   if (!$('settings').classList.contains('hidden')) clockTouchUntil = Date.now() + IDLE_RETURN_MS;
   const quake = document.body.classList.contains('quake-mode');
   const mini = (settings.ui.info === 'mini' || settings.ui.info === 'clock') && !quake;
-  $('info').classList.toggle('compact', rainSoon || quake || mini || Date.now() < clockTouchUntil);
+  const alert = typeof Calm !== 'undefined' && Calm.alert;   // 数時間以内に雨の予報、近くに雨雲など
+  $('info').classList.toggle('compact', rainSoon || alert || quake || mini || Date.now() < clockTouchUntil);
 }
 document.addEventListener('pointerdown', () => { clockTouchUntil = Date.now() + IDLE_RETURN_MS; applyClockSize(); }, { passive: true });
 
 function tickClock() {
   const d = new Date();
   const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
-  $('hand-hour').setAttribute('transform', `rotate(${(h * 30).toFixed(2)})`);
-  $('hand-min').setAttribute('transform', `rotate(${(m * 6).toFixed(2)})`);
-  $('hand-sec').setAttribute('transform', `rotate(${s * 6})`);
-  $('analog').setAttribute('aria-label', `${d.getHours()}時${d.getMinutes()}分`);
-  $('clock-date').textContent = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  // 時計は雨雲の画面と天気の画面の2つあるので、同じ印の付いたものをまとめて動かす
+  const rot = (sel, deg) => document.querySelectorAll(sel).forEach((el) => el.setAttribute('transform', `rotate(${deg})`));
+  rot('.hand.hour', (h * 30).toFixed(2));
+  rot('.hand.min', (m * 6).toFixed(2));
+  rot('.hand.sec', s * 6);
+  document.querySelectorAll('.analog').forEach((el) => el.setAttribute('aria-label', `${d.getHours()}時${d.getMinutes()}分`));
+  const date = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
+  document.querySelectorAll('.js-date').forEach((el) => { if (el.textContent !== date) el.textContent = date; });
   applyClockSize();
   applyDim();
 }
@@ -667,7 +679,7 @@ document.addEventListener('pointerup', requestWake, { passive: true });
 function renderHomeInfo() {
   if (!home) { $('home-info').textContent = '未設定'; return; }
   const src = home.source === 'gps' ? '現在地' : home.source === 'manual' ? '手動で指定' : '仮の位置（東京駅）';
-  $('home-info').textContent = `${src}：北緯 ${home.lat.toFixed(3)}° 東経 ${home.lng.toFixed(3)}° ／ 拡大率 ${settings.zoom}`;
+  $('home-info').textContent = `${src}：北緯 ${home.lat.toFixed(3)}° 東経 ${home.lng.toFixed(3)}° ／ 拡大率 ${settings.zoom}（天気の画面 ${settings.calmZoom}）`;
 }
 
 function openSettings() {
@@ -732,8 +744,10 @@ $('btn-center').addEventListener('click', () => {
   toast('地図の中心を基準位置にしました');
 });
 $('btn-zoom').addEventListener('click', () => {
-  settings.zoom = map.getZoom(); saveSettings(); renderHomeInfo();
-  toast(`拡大率 ${settings.zoom} を標準にしました`);
+  const calm = typeof Calm !== 'undefined' && Calm.active;
+  if (calm) settings.calmZoom = map.getZoom(); else settings.zoom = map.getZoom();
+  saveSettings(); renderHomeInfo();
+  toast(`拡大率 ${map.getZoom()} を${calm ? '天気の画面の' : ''}標準にしました`);
 });
 $('btn-reload').addEventListener('click', () => location.reload());
 
@@ -744,7 +758,7 @@ $('btn-reload').addEventListener('click', () => location.reload());
 // ---------------------------------------------------------------- 新しい版への自動更新
 // ホーム画面から開いたアプリは開きっぱなしになり、古いファイルのまま動き続けることがある。
 // 定期的に version.json を確認し、新しい版が公開されていたらファイルを取り直して読み込み直す。
-const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'wx-split.js', 'weather.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
+const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'wx-split.js', 'weather.js', 'calm.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
 let updatingApp = false;
 async function checkAppUpdate() {
   if (updatingApp || document.body.classList.contains('quake-mode')) return;   // 地震の表示中は切り替えない

@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261129-233215">
+  <link rel="stylesheet" href="style.css?v=20261205-064106">
 </head>
 <body>
   <div id="map"></div>
@@ -32,7 +32,7 @@
         <circle class="cap" r="5"/>
       </svg>
       <div class="clock-side">
-        <div id="clock-date" class="clock-date"></div>
+        <div id="clock-date" class="clock-date js-date"></div>
         <div id="wx-now" class="wx-now hidden"></div>
       </div>
     </div>
@@ -47,6 +47,7 @@
       <div id="rain-sub" class="rain-sub"></div>
       <div id="rain-thunder" class="rain-thunder hidden"></div>
       <div id="rain-forecast" class="rain-forecast"></div>
+      <div id="rain-outlook" class="rain-outlook hidden"></div>
       <div class="strip-wrap">
         <div id="strip" class="strip"></div>
         <div class="strip-labels"><span>今</span><span>+30分</span><span>+60分</span></div>
@@ -54,9 +55,27 @@
     </div>
   </section>
 
+  <!-- 天気の画面（雨の心配がないとき。calm.js が中身を作る） -->
+  <section id="calm" class="panel calm" aria-label="時計と天気">
+    <div class="c-top">
+      <div id="c-clock" class="c-clock"></div>
+      <div class="c-side">
+        <div class="c-date js-date"></div>
+        <div id="c-temp" class="c-temp"></div>
+        <div id="c-place" class="c-place"></div>
+        <div id="c-sun" class="c-sun"></div>
+      </div>
+    </div>
+    <button id="c-status" class="c-status" aria-label="雨雲レーダーを表示"></button>
+    <div id="c-days" class="c-days hidden"></div>
+    <div id="c-week" class="c-week hidden"></div>
+  </section>
+  <div id="sat-time" class="sat-time hidden"></div>
+
   <!-- 右上：更新状況と設定 -->
   <div id="topright">
     <div id="obs" class="badge">--:-- 観測</div>
+    <button id="btn-mode" class="badge modebtn" aria-label="切り替え"></button>
     <button id="btn-settings" class="iconbtn" aria-label="設定">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
     </button>
@@ -85,6 +104,20 @@
         <button id="btn-close" class="iconbtn small" aria-label="閉じる">✕</button>
       </div>
 
+      <label class="row"><span>ふだんは天気の画面にする<br><span class="note">雨が近づいたら雨雲レーダーに切り替えます</span></span>
+        <select id="opt-calm">
+          <option value="3">雨の3時間前から雨雲</option>
+          <option value="1">雨の1時間前から雨雲</option>
+          <option value="6">雨の6時間前から雨雲</option>
+          <option value="off">いつも雨雲レーダー</option>
+        </select>
+      </label>
+      <label class="row"><span>天気の画面の背景</span>
+        <select id="opt-calmbg">
+          <option value="sat">雲の画像（ひまわり）</option>
+          <option value="map">地図</option>
+        </select>
+      </label>
       <label class="row"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
       <label class="row"><span>夜間（22時〜6時）は暗くする</span><input type="checkbox" id="opt-night"></label>
       <label class="row"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
@@ -148,7 +181,7 @@
       <div class="btns">
         <button id="btn-reload" class="btn">再読み込み</button>
       </div>
-      <div class="note small">版：<span id="app-version"></span><br>雨雲：気象庁 高解像度降水ナウキャスト ／ 天気・気温・警報・雷：気象庁 ／ 地震：気象庁の地震情報、緊急地震速報は P2P地震情報 経由 ／ 地図・住所：国土地理院</div>
+      <div class="note small">版：<span id="app-version"></span><br>雨雲：気象庁 高解像度降水ナウキャスト ／ 天気・気温・警報・雷：気象庁 ／ 雲の画像：気象庁（ひまわり） ／ 地震：気象庁の地震情報、緊急地震速報は P2P地震情報 経由 ／ 地図・住所：国土地理院</div>
     </div>
   </div>
 
@@ -156,10 +189,11 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261129-233215"></script>
-  <script src="wx-split.js?v=20261129-233215"></script>
-  <script src="weather.js?v=20261129-233215"></script>
-  <script src="quake-areas.js?v=20261129-233215"></script>
-  <script src="quake.js?v=20261129-233215"></script>
+  <script src="app.js?v=20261205-064106"></script>
+  <script src="wx-split.js?v=20261205-064106"></script>
+  <script src="weather.js?v=20261205-064106"></script>
+  <script src="calm.js?v=20261205-064106"></script>
+  <script src="quake-areas.js?v=20261205-064106"></script>
+  <script src="quake.js?v=20261205-064106"></script>
 </body>
 </html>

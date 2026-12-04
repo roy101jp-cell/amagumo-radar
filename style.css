@@ -108,6 +108,8 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 .th-sw { background: repeating-linear-gradient(135deg, var(--c) 0 3px, rgba(30, 20, 40, 0.6) 3px 6px); }
 .rain-forecast { margin-top: 8px; font-size: 19px; line-height: 1.4; }
 .rain-forecast .muted { color: var(--muted); font-size: 16px; }
+.rain-outlook { margin-top: 6px; font-size: 16px; line-height: 1.4; color: var(--muted); }
+body.ui-info-mini:not(.quake-mode) #info .rain-outlook { font-size: 12px; margin-top: 3px; }
 
 .strip-wrap { margin-top: 12px; }
 .strip { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; height: 22px; }
@@ -227,13 +229,13 @@ body { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake, #opt-warn {
+#opt-quake, #opt-warn, #opt-calm, #opt-calmbg {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option, #opt-warn option { color: #000; }
+#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option { color: #000; }
 
 /* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
 .warn {
@@ -497,3 +499,152 @@ body.ui-legend-mini #legend .sw { width: 13px; height: 8px; }
   body.ui-timeline-hidden #legend,
   body.quake-mode #legend { bottom: calc(var(--sab) + var(--gap)); }
 }
+
+/* ---------- 天気の画面（雨の心配がないとき。calm.js が body に .calm-mode を付ける） ---------- */
+.calm { display: none; }
+body.calm-mode:not(.quake-mode) .calm { display: flex; }
+body.calm-mode:not(.quake-mode) #info,
+body.calm-mode:not(.quake-mode) #timeline,
+body.calm-mode:not(.quake-mode) #legend,
+body.calm-mode:not(.quake-mode) #obs { display: none; }
+body.calm-mode #map { background: #05080f; }
+/* 雲の画像を出すときは地図を隠す（画像の無い所は暗い背景） */
+body.calm-mode.calm-sat:not(.quake-mode) .leaflet-tile-pane { visibility: hidden; }
+body:not(.calm-mode) .leaflet-sat-pane, body.quake-mode .leaflet-sat-pane { display: none; }
+.leaflet-pane.leaflet-sat-pane { pointer-events: none; }
+/* 海岸線・県境（黄色の線）を白っぽくする */
+.leaflet-satline-pane img { -webkit-filter: grayscale(1) brightness(1.8); filter: grayscale(1) brightness(1.8); }
+/* 夜の赤外画像は地面や海が灰色になるので、少し締めて雲を浮き立たせる */
+.sat-ir { -webkit-filter: contrast(1.35) brightness(0.85); filter: contrast(1.35) brightness(0.85); }
+
+.calm {
+  position: absolute; z-index: 1000;
+  top: calc(var(--sat) + var(--gap)); left: calc(var(--sal) + var(--gap));
+  max-height: calc(100% - var(--sat) - var(--sab) - 2 * var(--gap));
+  width: 450px; padding: 22px 24px 20px;
+  flex-direction: column; overflow: hidden;
+  background: rgba(12, 17, 28, 0.80);
+}
+.c-top { display: flex; align-items: center; }
+.c-clock { flex: none; }
+.c-analog { display: block; width: 210px; height: 210px; }
+.c-side { margin-left: 20px; min-width: 0; }
+.c-date { font-size: 23px; font-weight: 700; white-space: nowrap; }
+.c-temp { margin-top: 4px; font-size: 52px; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.c-temp .u { font-size: 0.5em; margin-left: 3px; color: var(--muted); }
+.c-temp:empty { display: none; }
+.c-place { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.c-place:empty { display: none; }
+.c-sun { margin-top: 10px; font-size: 14px; color: var(--muted); line-height: 1.6; }
+.c-sun span { display: block; }
+.c-sun b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 4px; }
+
+/* 雨の見通し（タップで雨雲レーダー） */
+.c-status {
+  display: flex; align-items: center; width: 100%; margin-top: 18px; padding: 12px 14px;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer;
+  border-radius: 14px; border: 1px solid rgba(111, 208, 140, 0.45); background: rgba(111, 208, 140, 0.14);
+}
+.c-status.soon { border-color: rgba(255, 179, 71, 0.7); background: rgba(255, 179, 71, 0.2); }
+.c-status.rain { border-color: rgba(77, 163, 255, 0.8); background: rgba(77, 163, 255, 0.24); }
+.c-st-icon { flex: none; width: 12px; height: 12px; margin-right: 12px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(111, 208, 140, 0.25); }
+.c-status.soon .c-st-icon { background: var(--warn); box-shadow: 0 0 0 3px rgba(255, 179, 71, 0.3); }
+.c-status.rain .c-st-icon { background: var(--accent); box-shadow: 0 0 0 3px rgba(77, 163, 255, 0.3); }
+.c-st-text { flex: 1; min-width: 0; }
+.c-st-title { display: block; font-size: 18px; font-weight: 700; line-height: 1.35; }
+.c-st-sub { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+.c-st-go { flex: none; margin-left: 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+/* 今日・明日 */
+.c-days { display: flex; margin-top: 16px; }
+.c-day { flex: 1 1 0; min-width: 0; }
+.c-day + .c-day { margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); }
+.c-lbl { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-name { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.c-row { display: flex; align-items: center; margin-top: 6px; }
+.c-ic { flex: none; width: 72px; height: 50px; margin-right: 10px; }
+.c-t { font-size: 26px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-t .hi, .c-wt .hi { color: #ff8a80; }
+.c-t .lo, .c-wt .lo { color: #8ab8ff; }
+.c-t .sep, .c-wt .sep { margin: 0 3px; color: var(--muted); font-weight: 400; }
+.c-slots { display: flex; margin-top: 8px; }
+.c-slot { flex: 1 1 0; min-width: 0; text-align: center; padding: 3px 0; border-radius: 6px; background: rgba(255, 255, 255, 0.07); }
+.c-slot + .c-slot { margin-left: 4px; }
+.c-slot small { display: block; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.c-slot b { font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* 週間予報（明後日から5日） */
+.c-week { display: flex; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.c-wd { flex: 1 1 0; min-width: 0; text-align: center; }
+.c-wd + .c-wd { margin-left: 4px; }
+.c-wdn { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.c-wdn small { font-size: 12px; font-weight: 400; }
+.c-wd.sun .c-wdn { color: #ff8a80; }
+.c-wd.sat .c-wdn { color: #8ab8ff; }
+.c-wic { display: block; width: 48px; height: 34px; margin: 4px auto 2px; }
+.c-wp { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+.c-wt { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c-wt .sep { margin: 0 1px; }
+
+/* 雲の画像の時刻（右下） */
+.sat-time {
+  position: absolute; z-index: 1000; right: calc(var(--sar) + var(--gap)); bottom: calc(var(--sab) + 26px);
+  padding: 4px 10px; border-radius: 999px; font-size: 13px; color: var(--muted);
+  background: rgba(12, 17, 28, 0.6); font-variant-numeric: tabular-nums;
+}
+body:not(.calm-mode) .sat-time, body.quake-mode .sat-time { display: none; }
+
+/* 右上の切り替えボタン（雨雲 ⇔ 天気） */
+.modebtn { display: inline-flex; align-items: center; color: var(--text); font: inherit; font-size: 15px; cursor: pointer; padding: 8px 14px 8px 11px; }
+.modebtn svg { margin-right: 6px; }
+.modebtn:active { transform: scale(0.96); }
+
+/* 縦が短い横向き（iPad 横 768px など） */
+@media (max-height: 700px) and (min-width: 821px) {
+  .calm { padding: 16px 20px 16px; }
+  .c-analog { width: 170px; height: 170px; }
+  .c-temp { font-size: 44px; }
+  .c-status { margin-top: 12px; padding: 10px 12px; }
+  .c-days { margin-top: 12px; }
+  .c-ic { width: 60px; height: 42px; }
+}
+/* 縦向き・狭い画面：天気の欄は上に置き、下に雲の画像を見せる */
+@media (max-width: 820px), (orientation: portrait) {
+  .calm { width: auto; right: calc(var(--sar) + var(--gap) + 140px); }
+}
+@media (max-width: 560px) {
+  .calm { right: calc(var(--sar) + var(--gap)); top: calc(var(--sat) + var(--gap) + 60px); padding: 14px 14px 12px; }
+  body.has-warn .calm { top: calc(var(--sat) + var(--gap) + 98px); }
+  .c-analog { width: 112px; height: 112px; }
+  .c-side { margin-left: 16px; }
+  .c-date { font-size: 18px; }
+  .c-temp { font-size: 34px; }
+  .c-sun { margin-top: 4px; font-size: 12px; line-height: 1.45; }
+  .c-status { margin-top: 12px; padding: 9px 11px; }
+  .c-st-icon { width: 10px; height: 10px; margin-right: 10px; }
+  .c-st-title { font-size: 15px; }
+  .c-st-sub { font-size: 12px; }
+  .c-st-go { font-size: 12px; }
+  .c-days { margin-top: 12px; }
+  .c-day + .c-day { margin-left: 10px; padding-left: 10px; }
+  .c-lbl { font-size: 15px; }
+  .c-name { display: none; }
+  .c-ic { width: 48px; height: 34px; margin-right: 6px; }
+  .c-t { font-size: 19px; }
+  .c-slot small { font-size: 9px; letter-spacing: -0.03em; }
+  .c-slot b { font-size: 12px; }
+  .c-week { margin-top: 12px; padding-top: 10px; }
+  .c-wdn { font-size: 13px; }
+  .c-wdn small { font-size: 10px; }
+  .c-wic { width: 38px; height: 27px; }
+  .c-wp { font-size: 11px; }
+  .c-wt { font-size: 12px; }
+  .modebtn { padding: 8px 12px 8px 9px; }
+}
+@media (max-width: 560px) and (max-height: 600px) {
+  .c-analog { width: 92px; height: 92px; }
+  .c-temp { font-size: 28px; }
+  .c-slots { display: none; }
+  .c-week { display: none; }
+}
+body.quake-mode #btn-mode { display: none; }

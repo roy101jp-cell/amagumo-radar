@@ -28,6 +28,10 @@ const Weather = (() => {
     '22': ['なだれ注意報', 2], '23': ['低温注意報', 2], '24': ['霜注意報', 2], '25': ['着氷注意報', 2], '26': ['着雪注意報', 2],
   };
 
+  // 天気の画面（calm.js）へ、表示する内容が変わったことを知らせる
+  const listeners = [];
+  const notify = () => listeners.forEach((f) => { try { f(); } catch (e) { /* 表示側の失敗は無視 */ } });
+
   const getJSON = (url, opt) => fetch(url, opt || { cache: 'no-cache' }).then((r) => {
     if (!r.ok) throw new Error(r.status);
     return r.json();
@@ -141,7 +145,7 @@ const Weather = (() => {
     const now = new Date();
     const today = ymd(now), tomorrow = ymd(new Date(now.getTime() + 86400000));
     const days = {};
-    const day = (k) => days[k] || (days[k] = { date: k, pops: [] });
+    const day = (k) => days[k] || (days[k] = { date: k, pops: [], slots: [] });
     const pick = (list, code, i) => list.find((x) => x.area.code === code) || list[i] || list[0];
 
     const s = fc[0].timeSeries;
@@ -158,6 +162,7 @@ const Weather = (() => {
         const d = new Date(t);
         if (d.getTime() + 6 * 3600000 <= now.getTime() || p.pops[i] === '') return;   // 過ぎた時間帯は除く
         day(ymd(d)).pops.push(+p.pops[i]);
+        day(ymd(d)).slots.push({ h: d.getHours(), pop: +p.pops[i] });
       });
     }
     if (s[2]) {
@@ -170,7 +175,7 @@ const Weather = (() => {
       });
       // 朝の発表では、今日の最低気温の欄に最高気温と同じ値が入る（最低気温の時間が過ぎているため）
       const t0 = days[today];
-      if (t0 && t0.lo != null && t0.lo === t0.hi && now.getHours() >= 9) delete t0.lo;
+      if (t0 && t0.lo != null && t0.lo === t0.hi) delete t0.lo;
     }
     // 明日の分が足りなければ週間予報で補う
     const wk = fc[1] && fc[1].timeSeries;
@@ -198,7 +203,27 @@ const Weather = (() => {
     });
   }
 
-  function renderForecast() {
+  // 週間予報：明後日から先の日ごとの天気・降水確率・最高／最低気温
+  function parseWeek(fc) {
+    const wk = fc[1] && fc[1].timeSeries;
+    if (!wk) return [];
+    const tomorrow = ymd(new Date(Date.now() + 86400000));
+    const pick = (list, code) => list.find((x) => x.area.code === code) || list[0];
+    const w = pick(wk[0].areas, area.class10);
+    const t = wk[1] ? pick(wk[1].areas, area.fcAmedas) : null;
+    const out = [];
+    wk[0].timeDefines.forEach((s, i) => {
+      const d = new Date(s);
+      if (ymd(d) <= tomorrow || !w.weatherCodes[i]) return;
+      const v = (a) => (a && a[i] !== '' && a[i] != null ? a[i] : null);
+      out.push({ date: ymd(d), wd: d.getDay(), code: w.weatherCodes[i], pop: v(w.pops),
+        hi: t ? v(t.tempsMax) : null, lo: t ? v(t.tempsMin) : null });
+    });
+    return out;
+  }
+
+  function renderForecast() { drawForecast(); notify(); }
+  function drawForecast() {
     const el = $('wx');
     if (!settings.wx || !fcData || !area || !area.class10) { el.classList.add('hidden'); return; }
     let list;
@@ -212,7 +237,7 @@ const Weather = (() => {
         <div class="wx-lbl">${D.label}<span class="wx-name">${esc(t[2])}</span></div>
         <div class="wx-row"><img class="wx-ic" alt="${esc(t[2])}" src="${BOSAI}/forecast/img/${icon}.svg">
           <div class="wx-nums">
-            ${D.hi == null && D.lo == null ? '' : `<div class="wx-t"><span class="hi">${D.hi != null ? esc(D.hi) + '°' : '--'}</span><span class="sep">/</span><span class="lo">${D.lo != null ? esc(D.lo) + '°' : '--'}</span></div>`}
+            ${D.hi == null && D.lo == null ? '' : D.lo == null ? `<div class="wx-t"><span class="hi">${esc(D.hi)}°</span></div>` : `<div class="wx-t"><span class="hi">${D.hi != null ? esc(D.hi) + '°' : '--'}</span><span class="sep">/</span><span class="lo">${D.lo != null ? esc(D.lo) + '°' : '--'}</span></div>`}
             <div class="wx-pop">${pop != null ? '降水 ' + pop + '%' : ''}</div>
           </div></div></div>`;
     }).join('');
@@ -227,7 +252,8 @@ const Weather = (() => {
 
   // ---------------------------------------------------------------- 今の気温
   let nowTemp = null;
-  function renderNow() {
+  function renderNow() { drawNow(); notify(); }
+  function drawNow() {
     const el = $('wx-now');
     const ok = settings.wx && nowTemp != null;
     el.classList.toggle('hidden', !ok);
@@ -254,7 +280,8 @@ const Weather = (() => {
   let warnings = [];   // [{code, name, level}]
   let headlines = [];
 
-  function renderWarn() {
+  function renderWarn() { drawWarn(); notify(); }
+  function drawWarn() {
     const el = $('warn');
     const min = settings.warn === 'warn' ? 3 : 2;
     const list = settings.warn === 'off' ? [] : warnings.filter((w) => w.level >= min);
@@ -375,7 +402,10 @@ const Weather = (() => {
     for (let i = 0; i < data.length; i += 4) if (data[i + 3] >= 100) lv = Math.max(lv, thLevel(data[i], data[i + 1], data[i + 2]) + 1);
     return lv;
   }
+  let thHere = 0;
   function renderThunderHere(lv) {
+    thHere = lv;
+    notify();
     const el = $('rain-thunder');
     el.classList.toggle('hidden', !lv);
     if (lv) el.innerHTML = `<span class="th-sw" style="--c:${THUNDER[lv - 1].hex}"></span>${THUNDER[lv - 1].name}（雷の活動度${lv}）`;
@@ -440,6 +470,18 @@ const Weather = (() => {
     setInterval(loadThunder, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshAll(); });
   }
-  return { start, refreshAll };
+  return {
+    start, refreshAll,
+    onChange(f) { listeners.push(f); },
+    get area() { return area; },
+    get nowTemp() { return nowTemp; },
+    get thunderHere() { return settings.thunder ? thHere : 0; },
+    // 出ている警報・注意報の一番高いレベル（設定で表示しないときは 0）
+    get warnLevel() { return settings.warn === 'off' ? 0 : warnings.reduce((m, w) => Math.max(m, w.level), 0); },
+    days() { try { return fcData && area && area.class10 ? parseForecast(fcData) : []; } catch (e) { return []; } },
+    week() { try { return fcData && area && area.class10 ? parseWeek(fcData) : []; } catch (e) { return []; } },
+    telop(code) { return TELOPS[code] || [100, 500, '']; },
+    iconUrl: (n) => `${BOSAI}/forecast/img/${n}.svg`,
+  };
 })();
 Weather.start();
