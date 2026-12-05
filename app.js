@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261205-064106';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261205-105356';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -57,8 +57,9 @@ const store = {
 // wx：天気予報と気温を出す ／ warn：警報・注意報（all = 注意報も、warn = 警報以上、off = 出さない） ／ thunder：雷を出す
 // calm：雨の何時間前に雨雲レーダーへ切り替えるか（'1'・'3'・'6'、'off' = いつも雨雲レーダー）。それ以外は天気の画面
 // calmBg：天気の画面の背景（sat = ひまわりの雲の画像、map = 地図） ／ calmZoom：天気の画面の地図の拡大率
+// calmSize：天気の画面の欄の大きさ（auto = 画面に合わせる、l / m / s / xs）
 const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
-  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6 }, store.get('settings', {}));
+  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto' }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);

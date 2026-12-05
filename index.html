@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261205-064106">
+  <link rel="stylesheet" href="style.css?v=20261205-105356">
 </head>
 <body>
   <div id="map"></div>
@@ -118,6 +118,15 @@
           <option value="map">地図</option>
         </select>
       </label>
+      <label class="row"><span>天気の画面の大きさ<br><span class="note">この端末だけに効きます</span></span>
+        <select id="opt-calmsize">
+          <option value="auto">画面に合わせる</option>
+          <option value="l">大きく</option>
+          <option value="m">標準</option>
+          <option value="s">小さく</option>
+          <option value="xs">とても小さく</option>
+        </select>
+      </label>
       <label class="row"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
       <label class="row"><span>夜間（22時〜6時）は暗くする</span><input type="checkbox" id="opt-night"></label>
       <label class="row"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
@@ -189,11 +198,11 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261205-064106"></script>
-  <script src="wx-split.js?v=20261205-064106"></script>
-  <script src="weather.js?v=20261205-064106"></script>
-  <script src="calm.js?v=20261205-064106"></script>
-  <script src="quake-areas.js?v=20261205-064106"></script>
-  <script src="quake.js?v=20261205-064106"></script>
+  <script src="app.js?v=20261205-105356"></script>
+  <script src="wx-split.js?v=20261205-105356"></script>
+  <script src="weather.js?v=20261205-105356"></script>
+  <script src="calm.js?v=20261205-105356"></script>
+  <script src="quake-areas.js?v=20261205-105356"></script>
+  <script src="quake.js?v=20261205-105356"></script>
 </body>
 </html>

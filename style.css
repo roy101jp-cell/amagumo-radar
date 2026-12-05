@@ -229,13 +229,13 @@ body.ui-info-mini:not(.quake-mode) #info .rain-outlook { font-size: 12px; margin
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake, #opt-warn, #opt-calm, #opt-calmbg {
+#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option { color: #000; }
+#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option { color: #000; }
 
 /* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
 .warn {
@@ -525,6 +525,9 @@ body:not(.calm-mode) .leaflet-sat-pane, body.quake-mode .leaflet-sat-pane { disp
   flex-direction: column; overflow: hidden;
   background: rgba(12, 17, 28, 0.80);
 }
+/* 欄に入りきらないとき、古い Safari は中身を押し縮めて重ねてしまうので縮めない（入りきらない分は calm.js が縮小・省略する） */
+.calm > * { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.calm.no-week .c-week, .calm.no-slots .c-slots, .calm.no-sun .c-sun, .calm.no-place .c-place { display: none !important; }
 .c-top { display: flex; align-items: center; }
 .c-clock { flex: none; }
 .c-analog { display: block; width: 210px; height: 210px; }
@@ -613,8 +616,19 @@ body:not(.calm-mode) .sat-time, body.quake-mode .sat-time { display: none; }
   .calm { width: auto; right: calc(var(--sar) + var(--gap) + 140px); }
 }
 @media (max-width: 560px) {
-  .calm { right: calc(var(--sar) + var(--gap)); top: calc(var(--sat) + var(--gap) + 60px); padding: 14px 14px 12px; }
-  body.has-warn .calm { top: calc(var(--sat) + var(--gap) + 98px); }
+  /* 右上のボタン（と警報）の下に置き、下には現在地の辺りの地図が見えるよう 100px 残す */
+  .calm {
+    --ctop: 60px;
+    right: calc(var(--sar) + var(--gap)); top: calc(var(--sat) + var(--gap) + var(--ctop)); padding: 14px 14px 12px;
+    max-height: calc(100% - var(--sat) - var(--sab) - 2 * var(--gap) - var(--ctop) - 100px);
+  }
+  body.has-warn .calm { --ctop: 98px; }
+}
+/* 横向きの iPhone（縦が短い）：欄は左に細めに置き、右側に地図を見せる */
+@media (orientation: landscape) and (max-height: 500px) {
+  .calm { width: 360px; right: auto; padding: 12px 14px 10px; }
+}
+@media (max-width: 560px), (orientation: landscape) and (max-height: 500px) {
   .c-analog { width: 112px; height: 112px; }
   .c-side { margin-left: 16px; }
   .c-date { font-size: 18px; }
@@ -640,11 +654,5 @@ body:not(.calm-mode) .sat-time, body.quake-mode .sat-time { display: none; }
   .c-wp { font-size: 11px; }
   .c-wt { font-size: 12px; }
   .modebtn { padding: 8px 12px 8px 9px; }
-}
-@media (max-width: 560px) and (max-height: 600px) {
-  .c-analog { width: 92px; height: 92px; }
-  .c-temp { font-size: 28px; }
-  .c-slots { display: none; }
-  .c-week { display: none; }
 }
 body.quake-mode #btn-mode { display: none; }

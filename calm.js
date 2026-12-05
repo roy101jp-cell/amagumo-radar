@@ -236,7 +236,7 @@ const Calm = (() => {
     document.body.classList.toggle('calm-sat', settings.calmBg === 'sat');
     renderModeBtn();
     renderOutlook();
-    if (active) renderStatus();
+    if (active) { renderStatus(); fit(); }
   }
 
   // 現在地が、天気の欄に隠れない場所（横向きなら右側、縦向きなら下側）の真ん中に来るようにする
@@ -246,7 +246,9 @@ const Calm = (() => {
     const r = $('calm').getBoundingClientRect();
     const W = map.getSize().x, Hh = map.getSize().y;
     let px = W / 2, py = Hh / 2;
-    if (r.width && r.width < W * 0.6) px = (r.right + W) / 2;
+    // 狭い横向きでは右端にボタンと警報が縦に並ぶので、その分を除いた所の真ん中にする
+    const side = window.matchMedia('(max-width: 820px)').matches ? 150 : 0;
+    if (r.width && r.width < W * 0.6) px = (r.right + W - side) / 2;
     else if (r.height) py = Math.min((r.bottom + Hh) / 2, Hh - 60);
     const p = map.project([home.lat, home.lng], z).subtract([px - W / 2, py - Hh / 2]);
     map.setView(map.unproject(p, z), z, { animate });
@@ -254,7 +256,7 @@ const Calm = (() => {
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (active && !document.body.classList.contains('quake-mode')) view(false); }, 400);
+    resizeTimer = setTimeout(() => { fit(); if (active && !document.body.classList.contains('quake-mode')) view(false); }, 400);
   });
 
   // ---------------------------------------------------------------- 背景：ひまわりの雲の画像
@@ -372,12 +374,34 @@ const Calm = (() => {
     }).join('');
     $('c-week').classList.toggle('hidden', !week.length);
     renderStatus();
+    fit();
     // 予報が届いて欄の高さが変わったら、現在地が欄に隠れないよう地図を合わせ直す（操作中は動かさない）
     const h = $('calm').offsetHeight;
     if (Math.abs(h - panelH) > 16 && !lastTouch && !document.body.classList.contains('quake-mode')) view(false);
     panelH = h;
   }
   let panelH = 0;
+
+  // 天気の欄を画面に収める。設定の大きさ（機種ごとに保存）で表示し、入りきらなければ
+  // 「自動」は少しずつ縮小しながら、週間予報 → 時間ごとの降水確率 → 日の出・日の入り → 地名 の順に省く。
+  // 大きさを選んだときは縮小はせず、省くだけにする。
+  const SIZE = { l: 1.15, m: 1, s: 0.85, xs: 0.72 };
+  const HIDE = ['no-week', 'no-slots', 'no-sun', 'no-place'];
+  function fit() {
+    const el = $('calm');
+    if (!active || !el.offsetHeight) return;
+    const fixed = SIZE[settings.calmSize];
+    const steps = fixed
+      ? [0, 1, 2, 3, 4].map((n) => [fixed, n])
+      : [[1, 0], [0.92, 0], [0.92, 1], [0.85, 1], [0.85, 2], [0.78, 2], [0.78, 3], [0.72, 3], [0.72, 4]];
+    const over = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+    for (let i = 0; i < steps.length; i++) {
+      const z = steps[i][0], n = steps[i][1];
+      for (let j = 0; j < el.children.length; j++) el.children[j].style.zoom = z === 1 ? '' : String(z);
+      HIDE.forEach((c, k) => el.classList.toggle(c, k < n));
+      if (!over()) break;
+    }
+  }
 
   // 雨雲の画面の「現在地付近」の欄にも、この先の見通しを1行出す
   function renderOutlook() {
@@ -413,6 +437,7 @@ const Calm = (() => {
   function syncSettings() {
     $('opt-calm').value = settings.calm;
     $('opt-calmbg').value = settings.calmBg;
+    $('opt-calmsize').value = settings.calmSize;
   }
   $('btn-settings').addEventListener('click', syncSettings);
   $('opt-calm').addEventListener('change', (e) => {
@@ -420,6 +445,11 @@ const Calm = (() => {
   });
   $('opt-calmbg').addEventListener('change', (e) => {
     settings.calmBg = e.target.value; saveSettings(); loadSat(); apply(true);
+  });
+  $('opt-calmsize').addEventListener('change', (e) => {
+    settings.calmSize = e.target.value; saveSettings(); fit();
+    if (active && !document.body.classList.contains('quake-mode')) view(true);
+    panelH = $('calm').offsetHeight;
   });
 
   // ---------------------------------------------------------------- 定期処理
