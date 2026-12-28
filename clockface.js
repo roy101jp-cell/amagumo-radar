@@ -83,10 +83,40 @@ const ClockFace = (() => {
         '<g clip-path="url(#kr-clip)"><ellipse cx="-20" cy="-48" rx="66" ry="30" transform="rotate(-24)" fill="url(#kr-glare)" opacity=".32"/></g>';
     },
 
-    minimal: () =>
-      ticks(12, (i) => [84, 93, i === 0 ? 'k-mt top' : 'k-mt']) +
-      lineHand('cf-h', 0, 48, 'k-h') + lineHand('cf-m', 0, 82, 'k-m') + lineHand('cf-s', 16, 88, 'k-s') +
-      '<circle r="3.4" fill="#fff"/><circle r="1.5" fill="#ff9f0a"/>',
+    // シンプル：数字のない文字盤に、金属の目盛りと、面取りした金属の針。針と目盛りには影を付ける（文字盤は透明で、背景が見える）
+    minimal: () => {
+      let idx = '';
+      for (let i = 0; i < 12; i++) {
+        const big = i === 0;
+        idx += `<g transform="rotate(${i * 30})"><rect x="${big ? -2.4 : -1.7}" y="-93" width="${big ? 4.8 : 3.4}" height="${big ? 15 : 12}" rx="${big ? 1.2 : 0.9}" fill="url(#km-idx)"/>` +
+          `<rect x="${big ? -2.4 : -1.7}" y="-93" width="${big ? 2.4 : 1.7}" height="${big ? 15 : 12}" rx="${big ? 1.2 : 0.9}" fill="rgba(255,255,255,.35)"/></g>`;
+      }
+      let dots = '';
+      for (let i = 0; i < 60; i++) {
+        if (i % 5 === 0) continue;
+        const a = i * 6 * RAD;
+        dots += `<circle cx="${f2(Math.sin(a) * 90)}" cy="${f2(-Math.cos(a) * 90)}" r=".75" fill="rgba(255,255,255,.55)"/>`;
+      }
+      // 針：左右で明るさを変えて、真ん中に稜線のある面取りに見せる
+      const hand = (cls, len, w, tail) =>
+        `<g class="${cls}"><path d="M0,${tail} L${-w},${tail - 2} L${-w * 0.62},${-len + 4} L0,${-len} Z" fill="url(#km-l)"/>` +
+        `<path d="M0,${tail} L${w},${tail - 2} L${w * 0.62},${-len + 4} L0,${-len} Z" fill="url(#km-r)"/></g>`;
+      return '<defs>' +
+        '<linearGradient id="km-idx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e949b"/><stop offset=".5" stop-color="#f4f6f8"/><stop offset="1" stop-color="#7a8087"/></linearGradient>' +
+        '<linearGradient id="km-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9ced4"/></linearGradient>' +
+        '<linearGradient id="km-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9bfc6"/><stop offset="1" stop-color="#7f868e"/></linearGradient>' +
+        '<radialGradient id="km-cap" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c3c8ce"/><stop offset="1" stop-color="#6c737b"/></radialGradient>' +
+        '<filter id="km-sh" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.3"/><feOffset dx="1.2" dy="2.2"/>' +
+        '<feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+        '</defs>' +
+        dots + `<g filter="url(#km-sh)">${idx}</g>` +
+        '<g filter="url(#km-sh)">' +
+        hand('cf-h', 50, 3.6, 12) + hand('cf-m', 82, 2.7, 14) +
+        '<g class="cf-s"><line x1="0" y1="20" x2="0" y2="-86" stroke="#ff9f0a" stroke-width="1" stroke-linecap="round"/>' +
+        '<rect x="-1.6" y="9" width="3.2" height="13" rx="1.6" fill="#ff9f0a"/></g>' +
+        '<circle r="4.6" fill="url(#km-cap)"/><circle r="1.6" fill="#ff9f0a"/>' +
+        '</g>';
+    },
 
     roman: () =>
       '<defs><linearGradient id="kro-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0dfa8"/><stop offset=".5" stop-color="#a8873f"/><stop offset="1" stop-color="#6e5420"/></linearGradient>' +
