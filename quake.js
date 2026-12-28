@@ -43,6 +43,10 @@ const Quake = (() => {
   map.getPane('quake').style.zIndex = 450;
   map.getPane('quake').style.pointerEvents = 'none';
   const layer = L.layerGroup();
+  // 知らせる震度の基準（0 = 知らせない）。時計だけの画面では別の設定（clockQuake）を使う
+  const KEY = CLOCK_ONLY ? 'clockQuake' : 'quake';
+  const level = () => settings[KEY];
+  const BACK = CLOCK_ONLY ? '時計の表示に戻る' : '雨雲の表示に戻る';
 
   let current = null;        // 表示中の内容 {kind:'info'|'eew', eid, rdt, until, bounds}
   const dismissed = new Set();
@@ -76,6 +80,7 @@ const Quake = (() => {
     box.className = 'quake ' + cls;
     box.innerHTML = html;
     document.body.classList.add('quake-mode');
+    if (CLOCK_ONLY && !map.hasLayer(baseLayer)) baseLayer.addTo(map);   // 時計だけの画面では、地震のときだけ地図を出す
     $('q-close').addEventListener('click', () => { if (current) dismissed.add(current.eid); close(); });
     renderLegend();
     if (!map.hasLayer(layer)) layer.addTo(map);
@@ -88,6 +93,7 @@ const Quake = (() => {
     map.removeLayer(layer);
     $('quake').className = 'quake hidden';
     document.body.classList.remove('quake-mode');
+    if (CLOCK_ONLY && map.hasLayer(baseLayer)) map.removeLayer(baseLayer);
     buildLegend();
     applyClockSize();
     if (!stay) goHome();
@@ -101,6 +107,7 @@ const Quake = (() => {
 
   function fit() {
     if (!current || !current.bounds) return;
+    map.invalidateSize(false);   // 時計だけの画面では地図が隠れていて大きさが 0 のことがある
     const r = $('info').getBoundingClientRect();
     const side = r.width < innerWidth * 0.55;   // 情報欄が左にある（横向き）か、上にある（縦向き）か
     const lg = $('legend').getBoundingClientRect();
@@ -171,7 +178,7 @@ const Quake = (() => {
       if (!TEST_INFO && now - rdt > SHOW_MS) continue;
       if (dismissed.has(eid)) continue;
       const withInt = es.find((e) => intOf(e.maxi) && /_VXSE5[13k]_/i.test(e.json));
-      if (!withInt || intOf(withInt.maxi).rank < settings.quake) continue;
+      if (!withInt || intOf(withInt.maxi).rank < level()) continue;
       const hypo = es.find((e) => e.cod && /_VXSE5[23k]_/i.test(e.json));
       return { eid, rdt, intEntry: withInt, hypo, until: rdt + SHOW_MS };
     }
@@ -179,7 +186,7 @@ const Quake = (() => {
   }
 
   async function poll() {
-    if (!settings.quake) return;
+    if (!level()) return;
     let list;
     try {
       const res = await fetch(JMA_Q + 'list.json', { cache: 'no-cache' });
@@ -195,7 +202,7 @@ const Quake = (() => {
     if (current && current.kind === 'info' && current.eid === ev.eid && current.json === ev.intEntry.json) return;
     let detail = null;
     try { detail = await (await fetch(JMA_Q + ev.intEntry.json, { cache: 'no-cache' })).json(); } catch (e) { /* 震度の詳細なしで表示 */ }
-    if (!settings.quake) return;
+    if (!level()) return;
     showInfo(ev, detail);
   }
 
@@ -237,7 +244,7 @@ const Quake = (() => {
       </div>
       ${here}
       ${comment ? `<div class="q-note">${esc(comment)}</div>` : isPrompt ? '<div class="q-note">震源や各地の震度は、続けて発表される情報で詳しく表示します。</div>' : ''}
-      <button id="q-close" class="btn q-close">雨雲の表示に戻る</button>
+      <button id="q-close" class="btn q-close">${BACK}</button>
       <div class="q-src">気象庁の地震情報</div>`, 'info');
 
     layer.clearLayers();
@@ -254,7 +261,7 @@ const Quake = (() => {
   // ------------------------------------------------------------ 緊急地震速報（P2P地震情報）
   const seenIds = new Set();
   function onEew(m) {
-    if (!settings.quake || seenIds.has(m.id)) return;
+    if (!level() || seenIds.has(m.id)) return;
     seenIds.add(m.id);
     const eid = m.issue && m.issue.eventId;
     if (m.cancelled) {
@@ -281,7 +288,7 @@ const Quake = (() => {
         </div>
       </div>
       ${names ? `<div class="q-areas"><div class="q-label">強い揺れが予想される地域</div>${names}</div>` : ''}
-      <button id="q-close" class="btn q-close">雨雲の表示に戻る</button>
+      <button id="q-close" class="btn q-close">${BACK}</button>
       <div class="q-src">気象庁の緊急地震速報（P2P地震情報 経由）</div>`, 'eew');
 
     layer.clearLayers();
@@ -307,7 +314,7 @@ const Quake = (() => {
   // ------------------------------------------------------------ 受信
   let ws = null, wsRetry = 0, wsTimer = null;
   function connect() {
-    if (ws || !settings.quake || document.visibilityState !== 'visible') return;
+    if (ws || !level() || document.visibilityState !== 'visible') return;
     try { ws = new WebSocket(P2P_WS); } catch (e) { ws = null; return reconnectLater(); }
     ws.addEventListener('open', () => { wsRetry = 0; });
     ws.addEventListener('message', (ev) => {
@@ -321,7 +328,7 @@ const Quake = (() => {
   }
   function reconnectLater() {
     clearTimeout(wsTimer);
-    if (!settings.quake) return;
+    if (!level()) return;
     // 同じ回線からの接続が多いと断られる（429）ので、失敗が続いたら最大5分まで間隔を空ける
     wsTimer = setTimeout(connect, Math.min(5 * 60000, 5000 * 2 ** wsRetry++));
   }
@@ -354,14 +361,14 @@ const Quake = (() => {
   }
 
   function start() {
-    if (!settings.quake) return;
+    if (!level()) return;
     connect();
     loop();
     if (TEST_EEW) testEew();
   }
-  function setLevel(level) {
-    settings.quake = level;
-    if (!level) { disconnect(); clearTimeout(loopTimer); if (current) close(); return; }
+  function setLevel(lv) {
+    settings[KEY] = lv;
+    if (!lv) { disconnect(); clearTimeout(loopTimer); if (current) close(); return; }
     connect();
     if (current && current.kind === 'info') {   // 新しい基準で表示し直す。該当がなければ元の位置へ
       close(true);
@@ -371,7 +378,7 @@ const Quake = (() => {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (!CLOCK_ONLY && document.visibilityState === 'visible') { connect(); loop(); }
+    if (document.visibilityState === 'visible' && level()) { connect(); loop(); }
   });
 
   return {
@@ -380,4 +387,4 @@ const Quake = (() => {
   };
 })();
 
-if (!CLOCK_ONLY) Quake.start();
+Quake.start();

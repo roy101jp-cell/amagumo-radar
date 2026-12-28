@@ -229,13 +229,13 @@ body.ui-info-mini:not(.quake-mode) #info .rain-outlook { font-size: 12px; margin
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize, #opt-mode {
+#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize, #opt-mode, #opt-clockquake {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option, #opt-mode option { color: #000; }
+#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option, #opt-mode option, #opt-clockquake option { color: #000; }
 
 /* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
 .warn {
@@ -659,8 +659,12 @@ body.quake-mode #btn-mode { display: none; }
 
 /* ---------- 時計だけの画面（設定で「時計だけ」。app.js が body に .clock-only を付ける） ---------- */
 .bigclock { display: none; }
-body.clock-only #map, body.clock-only #info, body.clock-only #calm, body.clock-only #sat-time, body.clock-only #warn,
-body.clock-only #timeline, body.clock-only #legend, body.clock-only #obs, body.clock-only #btn-mode { display: none !important; }
+body.clock-only #calm, body.clock-only #sat-time, body.clock-only #warn,
+body.clock-only #timeline, body.clock-only #obs, body.clock-only #btn-mode { display: none !important; }
+/* 地図・時計欄・凡例は、地震の画面のときだけ出す（設定で「地震を知らせる」にしたとき） */
+body.clock-only:not(.quake-mode) #map, body.clock-only:not(.quake-mode) #info, body.clock-only:not(.quake-mode) #legend,
+body.clock-only.quake-mode .bigclock { display: none !important; }
+body:not(.clock-only) .clock-row { display: none; }
 body.clock-only { background: #070a11; }
 body.clock-only .bigclock {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 900;

@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261228-105203">
+  <link rel="stylesheet" href="style.css?v=20261228-105610">
 </head>
 <body>
   <div id="map"></div>
@@ -110,10 +110,18 @@
         <button id="btn-close" class="iconbtn small" aria-label="閉じる">✕</button>
       </div>
 
-      <label class="row keep-clock"><span>画面<br><span class="note">「時計だけ」にすると、天気・気温・雨雲・地震の情報を取りに行かず、時計だけを表示します</span></span>
+      <label class="row keep-clock"><span>画面<br><span class="note">「時計だけ」にすると、天気・気温・雨雲の情報を取りに行かず、時計だけを表示します</span></span>
         <select id="opt-mode">
           <option value="radar">雨雲レーダーと天気</option>
           <option value="clock">時計だけ</option>
+        </select>
+      </label>
+      <label class="row keep-clock clock-row"><span>時計だけのときも地震を知らせる<br><span class="note">緊急地震速報と、全国のどこかでこの震度以上の揺れがあったとき、地震の画面を出します</span></span>
+        <select id="opt-clockquake">
+          <option value="0">知らせない</option>
+          <option value="1">震度1以上</option>
+          <option value="2">震度2以上</option>
+          <option value="3">震度3以上</option>
         </select>
       </label>
 
@@ -211,11 +219,11 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261228-105203"></script>
-  <script src="wx-split.js?v=20261228-105203"></script>
-  <script src="weather.js?v=20261228-105203"></script>
-  <script src="calm.js?v=20261228-105203"></script>
-  <script src="quake-areas.js?v=20261228-105203"></script>
-  <script src="quake.js?v=20261228-105203"></script>
+  <script src="app.js?v=20261228-105610"></script>
+  <script src="wx-split.js?v=20261228-105610"></script>
+  <script src="weather.js?v=20261228-105610"></script>
+  <script src="calm.js?v=20261228-105610"></script>
+  <script src="quake-areas.js?v=20261228-105610"></script>
+  <script src="quake.js?v=20261228-105610"></script>
 </body>
 </html>

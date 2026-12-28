@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261228-105203';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261228-105610';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -58,14 +58,14 @@ const store = {
 // calm：雨の何時間前に雨雲レーダーへ切り替えるか（'1'・'3'・'6'、'off' = いつも雨雲レーダー）。それ以外は天気の画面
 // calmBg：天気の画面の背景（sat = ひまわりの雲の画像、map = 地図） ／ calmZoom：天気の画面の地図の拡大率
 // calmSize：天気の画面の欄の大きさ（auto = 画面に合わせる、l / m / s / xs）
-// mode：画面（radar = 雨雲レーダーと天気、clock = 時計だけ）
+// mode：画面（radar = 雨雲レーダーと天気、clock = 時計だけ） ／ clockQuake：時計だけの画面でも地震を知らせる最大震度（0 = 知らせない）
 const settings = Object.assign({ mode: 'radar', animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
-  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto' }, store.get('settings', {}));
+  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto', clockQuake: 0 }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
 const saveSettings = () => store.set('settings', settings);
-// 時計だけの画面：天気・気温・雨雲・地震の情報も地図も取りに行かず、時計だけを真ん中に出す
+// 時計だけの画面：天気・気温・雨雲の情報も地図も取りに行かず、時計だけを真ん中に出す（地震は設定で知らせるかを選ぶ）
 const CLOCK_ONLY = settings.mode === 'clock';
 let home = store.get('home', null);
 
@@ -696,6 +696,7 @@ function openSettings() {
   $('opt-opacity').value = settings.opacity;
   $('opt-mapcolor').value = settings.mapColor;
   $('opt-quake').value = String(settings.quake);
+  $('opt-clockquake').value = String(settings.clockQuake);
   renderHomeInfo();
   renderWake();
   $('settings').classList.remove('hidden');
@@ -744,6 +745,11 @@ document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click',
 }));
 $('opt-quake').addEventListener('change', (e) => {
   Quake.setLevel(parseInt(e.target.value, 10)); saveSettings();
+});
+$('opt-clockquake').addEventListener('change', (e) => {
+  const v = parseInt(e.target.value, 10);
+  if (CLOCK_ONLY) Quake.setLevel(v); else settings.clockQuake = v;
+  saveSettings();
 });
 $('btn-play').addEventListener('click', () => {
   settings.animate = !settings.animate; saveSettings();
@@ -810,6 +816,8 @@ if (CLOCK_ONLY) {
   big.classList.add('big-analog');
   $('bc-clock').appendChild(big);
   tickClock();
+  // 地震の画面を出すときのために地図の位置だけ決めておく（地図の画像は地震のときまで読み込まない）
+  map.setView(home ? [home.lat, home.lng] : [DEFAULT_HOME.lat, DEFAULT_HOME.lng], 6, { animate: false });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') requestWake(); });
 } else {
   if (home) {
