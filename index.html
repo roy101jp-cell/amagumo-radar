@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261228-105610">
+  <link rel="stylesheet" href="style.css?v=20261228-111832">
 </head>
 <body>
   <div id="map"></div>
@@ -72,10 +72,15 @@
   </section>
   <div id="sat-time" class="sat-time hidden"></div>
 
-  <!-- 時計だけの画面（設定で「時計だけ」を選んだとき） -->
+  <!-- 時計だけの画面（設定で「時計だけ」を選んだとき。clockface.js が中身を作る） -->
   <section id="bigclock" class="bigclock" aria-label="時計">
-    <div id="bc-clock" class="bc-clock"></div>
-    <div class="bc-text"><span class="bc-date js-date"></span><span class="bc-time js-time"></span></div>
+    <canvas id="bc-bg" class="bc-bg" aria-hidden="true"></canvas>
+    <div class="bc-main">
+      <div id="bc-clock" class="bc-clock"></div>
+      <div id="bc-text" class="bc-text"><span id="bc-date" class="bc-date"></span><span id="bc-time" class="bc-time"></span></div>
+    </div>
+    <div id="bc-info" class="bc-info"></div>
+    <div id="bc-credit" class="bc-credit"></div>
   </section>
 
   <!-- 右上：更新状況と設定 -->
@@ -102,7 +107,7 @@
   <!-- 右下：凡例 -->
   <section id="legend" class="panel" aria-label="凡例 (mm/h)"></section>
 
-  <!-- 設定パネル -->
+  <!-- 設定パネル（選んでいる画面に関係する項目だけを出す：.only-radar / .only-clock） -->
   <div id="settings" class="sheet hidden" role="dialog" aria-label="設定">
     <div class="sheet-inner panel">
       <div class="sheet-head">
@@ -110,13 +115,56 @@
         <button id="btn-close" class="iconbtn small" aria-label="閉じる">✕</button>
       </div>
 
-      <label class="row keep-clock"><span>画面<br><span class="note">「時計だけ」にすると、天気・気温・雨雲の情報を取りに行かず、時計だけを表示します</span></span>
+      <label class="row"><span>画面<br><span class="note">「時計だけ」は天気・気温・雨雲の情報を取りに行かず、時計だけを表示します</span></span>
         <select id="opt-mode">
           <option value="radar">雨雲レーダーと天気</option>
           <option value="clock">時計だけ</option>
         </select>
       </label>
-      <label class="row keep-clock clock-row"><span>時計だけのときも地震を知らせる<br><span class="note">緊急地震速報と、全国のどこかでこの震度以上の揺れがあったとき、地震の画面を出します</span></span>
+
+      <!-- ===== 時計だけ ===== -->
+      <h3 class="sg only-clock">時計</h3>
+      <label class="row only-clock"><span>時計の種類</span>
+        <select id="opt-cfstyle">
+          <option value="standard">いつもの時計</option>
+          <option value="real">リアルな時計</option>
+          <option value="minimal">シンプル</option>
+          <option value="roman">ローマ数字</option>
+          <option value="neon">ネオン</option>
+          <option value="digital">デジタル（数字だけ）</option>
+        </select>
+      </label>
+      <label class="row only-clock"><span>日付</span><input type="checkbox" id="opt-cfdate"></label>
+      <label class="row only-clock" id="row-cfdigital"><span>デジタルの時刻<br><span class="note">時計の下に「10:30」のように出します</span></span><input type="checkbox" id="opt-cfdigital"></label>
+      <label class="row only-clock"><span id="lbl-cfsec">秒針</span><input type="checkbox" id="opt-cfsec"></label>
+
+      <h3 class="sg only-clock">背景</h3>
+      <label class="row only-clock"><span>背景</span>
+        <select id="opt-cfbg">
+          <option value="none">何も表示しない</option>
+          <optgroup label="月">
+            <option value="fullmoon">満月（いつも満月）</option>
+            <option value="moon">今の月（本当の月齢）</option>
+          </optgroup>
+          <optgroup label="宇宙">
+            <option value="planets">太陽系の惑星（本当の位置）</option>
+            <option value="nebula">星雲（毎日変わる）</option>
+            <option value="milkyway">天の川</option>
+          </optgroup>
+          <optgroup label="地球（真ん中が現在地）">
+            <option value="earthday">地球（いつも昼）</option>
+            <option value="earth">地球（今の昼と夜）</option>
+            <option value="digitalearth">デジタルな地球</option>
+          </optgroup>
+          <optgroup label="空">
+            <option value="sky">今の空の色（朝焼け・夕焼け・星空）</option>
+          </optgroup>
+        </select>
+      </label>
+      <label class="row only-clock"><span>背景の明るさ<br><span class="note">左ほど暗い</span></span><input type="range" id="opt-cfbright" min="0.2" max="1" step="0.05"></label>
+
+      <h3 class="sg only-clock">地震</h3>
+      <label class="row only-clock"><span>地震を知らせる<br><span class="note">緊急地震速報と、全国のどこかでこの震度以上の揺れがあったとき、地震の画面を出します</span></span>
         <select id="opt-clockquake">
           <option value="0">知らせない</option>
           <option value="1">震度1以上</option>
@@ -125,7 +173,9 @@
         </select>
       </label>
 
-      <label class="row"><span>ふだんは天気の画面にする<br><span class="note">雨が近づいたら雨雲レーダーに切り替えます</span></span>
+      <!-- ===== 雨雲レーダーと天気 ===== -->
+      <h3 class="sg only-radar">天気の画面</h3>
+      <label class="row only-radar"><span>ふだんは天気の画面にする<br><span class="note">雨が近づいたら雨雲レーダーに切り替えます</span></span>
         <select id="opt-calm">
           <option value="3">雨の3時間前から雨雲</option>
           <option value="1">雨の1時間前から雨雲</option>
@@ -133,13 +183,13 @@
           <option value="off">いつも雨雲レーダー</option>
         </select>
       </label>
-      <label class="row"><span>天気の画面の背景</span>
+      <label class="row only-radar"><span>天気の画面の背景</span>
         <select id="opt-calmbg">
           <option value="sat">雲の画像（ひまわり）</option>
           <option value="map">地図</option>
         </select>
       </label>
-      <label class="row"><span>天気の画面の大きさ<br><span class="note">この端末だけに効きます</span></span>
+      <label class="row only-radar"><span>天気の画面の大きさ<br><span class="note">この端末だけに効きます</span></span>
         <select id="opt-calmsize">
           <option value="auto">画面に合わせる</option>
           <option value="l">大きく</option>
@@ -148,10 +198,23 @@
           <option value="xs">とても小さく</option>
         </select>
       </label>
-      <label class="row"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
-      <label class="row keep-clock"><span>夜間（22時〜6時）は暗くする</span><input type="checkbox" id="opt-night"></label>
-      <label class="row"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
-      <label class="row"><span>地震の画面に切り替える<br><span class="note">全国のどこかでこの震度以上の揺れがあったとき</span></span>
+
+      <h3 class="sg only-radar">雨雲レーダー</h3>
+      <label class="row only-radar"><span>雨雲アニメーション</span><input type="checkbox" id="opt-animate"></label>
+      <label class="row only-radar"><span>雨雲の濃さ</span><input type="range" id="opt-opacity" min="0.4" max="1" step="0.05"></label>
+      <label class="row only-radar"><span>雷の活動度<br><span class="note">縞模様で表示</span></span><input type="checkbox" id="opt-thunder"></label>
+      <label class="row only-radar"><span>地図の色<br><span class="note">左ほど白黒</span></span><input type="range" id="opt-mapcolor" min="0" max="1" step="0.05"></label>
+
+      <h3 class="sg only-radar">天気・警報・地震</h3>
+      <label class="row only-radar"><span>天気予報と今の気温</span><input type="checkbox" id="opt-wx"></label>
+      <label class="row only-radar"><span>警報・注意報<br><span class="note">現在地の市区町村に出ているもの</span></span>
+        <select id="opt-warn">
+          <option value="all">注意報も表示</option>
+          <option value="warn">警報以上だけ</option>
+          <option value="off">表示しない</option>
+        </select>
+      </label>
+      <label class="row only-radar"><span>地震の画面に切り替える<br><span class="note">全国のどこかでこの震度以上の揺れがあったとき</span></span>
         <select id="opt-quake">
           <option value="1">震度1以上</option>
           <option value="2">震度2以上</option>
@@ -159,59 +222,52 @@
           <option value="0">切り替えない</option>
         </select>
       </label>
-      <label class="row"><span>地図の色<br><span class="note">左ほど白黒</span></span><input type="range" id="opt-mapcolor" min="0" max="1" step="0.05"></label>
-      <label class="row"><span>天気予報と今の気温</span><input type="checkbox" id="opt-wx"></label>
-      <label class="row"><span>警報・注意報<br><span class="note">現在地の市区町村に出ているもの</span></span>
-        <select id="opt-warn">
-          <option value="all">注意報も表示</option>
-          <option value="warn">警報以上だけ</option>
-          <option value="off">表示しない</option>
-        </select>
-      </label>
-      <label class="row"><span>雷の活動度<br><span class="note">縞模様で表示</span></span><input type="checkbox" id="opt-thunder"></label>
 
-      <div class="group">
-        <div class="group-title">画面の部品</div>
+      <h3 class="sg only-radar">画面の部品</h3>
+      <div class="group only-radar">
+        <div class="group-title">大きさ</div>
         <div class="seg-row"><span>時計と現在地の雨</span>
           <div class="seg" data-ui="info"><button data-v="normal">標準</button><button data-v="mini">小さく</button><button data-v="clock">時計</button><button data-v="hidden">隠す</button></div></div>
         <div class="seg-row"><span>再生ボタンと時刻</span>
           <div class="seg" data-ui="timeline"><button data-v="normal">標準</button><button data-v="mini">小さく</button><button data-v="hidden">隠す</button></div></div>
         <div class="seg-row"><span>降水量の凡例</span>
           <div class="seg" data-ui="legend"><button data-v="normal">標準</button><button data-v="mini">小さく</button><button data-v="hidden">隠す</button></div></div>
-        <div class="note">隠していても、地震のときは地震の情報と震度の凡例を表示します。</div>
       </div>
-
-      <div class="group">
-        <div class="group-title">部品を透かす<span class="note">（地図や雨雲が透けて見えます）</span></div>
+      <div class="group only-radar">
+        <div class="group-title">透かす<span class="note">（地図や雨雲が透けて見えます）</span></div>
         <div class="seg-row"><span>時計と現在地の雨</span>
           <div class="seg" data-ui="info-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
         <div class="seg-row"><span>再生ボタンと時刻</span>
           <div class="seg" data-ui="timeline-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
         <div class="seg-row"><span>降水量の凡例</span>
           <div class="seg" data-ui="legend-a"><button data-v="0">なし</button><button data-v="1">少し</button><button data-v="2">半分</button><button data-v="3">多め</button></div></div>
-        <div class="note">地震のときは、地震の情報と震度の凡例は透かさずに表示します。</div>
+        <div class="note">隠したり透かしたりしていても、地震のときは地震の情報と震度の凡例をはっきり表示します。</div>
       </div>
 
+      <!-- ===== 共通 ===== -->
+      <h3 class="sg">場所</h3>
       <div class="group">
-        <div class="group-title">表示位置</div>
         <div id="home-info" class="note"></div>
+        <div class="note only-clock">地球・空の色の背景で使います。</div>
         <div class="btns">
           <button id="btn-locate" class="btn">現在地を取得し直す</button>
-          <button id="btn-center" class="btn">地図の中心を基準にする</button>
-          <button id="btn-zoom" class="btn">今の拡大率を標準にする</button>
+          <button id="btn-center" class="btn only-radar">地図の中心を基準にする</button>
+          <button id="btn-zoom" class="btn only-radar">今の拡大率を標準にする</button>
         </div>
       </div>
 
-      <div class="group keep-clock">
-        <div class="group-title">画面の常時表示</div>
+      <h3 class="sg">夜間と常時表示</h3>
+      <label class="row"><span>夜間（22時〜6時）は暗くする<br><span class="note">画面を触ると2分間だけ明るくなります</span></span><input type="checkbox" id="opt-night"></label>
+      <div class="group">
         <div id="wake-info" class="note"></div>
         <div class="note">確実に表示し続けるには、iPadの「設定 → 画面表示と明るさ → 自動ロック」を「なし」にしてください。</div>
       </div>
 
-      <div class="btns keep-clock">
+      <h3 class="sg">その他</h3>
+      <div class="btns">
         <button id="btn-reload" class="btn">再読み込み</button>
       </div>
-      <div class="note small keep-clock">版：<span id="app-version"></span><br>雨雲：気象庁 高解像度降水ナウキャスト ／ 天気・気温・警報・雷：気象庁 ／ 雲の画像：気象庁（ひまわり） ／ 地震：気象庁の地震情報、緊急地震速報は P2P地震情報 経由 ／ 地図・住所：国土地理院</div>
+      <div class="note small">版：<span id="app-version"></span><br>雨雲：気象庁 高解像度降水ナウキャスト ／ 天気・気温・警報・雷：気象庁 ／ 雲の画像：気象庁（ひまわり） ／ 地震：気象庁の地震情報、緊急地震速報は P2P地震情報 経由 ／ 地図・住所：国土地理院 ／ 月・地球の画像：NASA</div>
     </div>
   </div>
 
@@ -219,11 +275,12 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261228-105610"></script>
-  <script src="wx-split.js?v=20261228-105610"></script>
-  <script src="weather.js?v=20261228-105610"></script>
-  <script src="calm.js?v=20261228-105610"></script>
-  <script src="quake-areas.js?v=20261228-105610"></script>
-  <script src="quake.js?v=20261228-105610"></script>
+  <script src="app.js?v=20261228-111832"></script>
+  <script src="wx-split.js?v=20261228-111832"></script>
+  <script src="weather.js?v=20261228-111832"></script>
+  <script src="calm.js?v=20261228-111832"></script>
+  <script src="quake-areas.js?v=20261228-111832"></script>
+  <script src="quake.js?v=20261228-111832"></script>
+  <script src="clockface.js?v=20261228-111832"></script>
 </body>
 </html>

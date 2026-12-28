@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261228-105610';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261228-111832';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -59,8 +59,10 @@ const store = {
 // calmBg：天気の画面の背景（sat = ひまわりの雲の画像、map = 地図） ／ calmZoom：天気の画面の地図の拡大率
 // calmSize：天気の画面の欄の大きさ（auto = 画面に合わせる、l / m / s / xs）
 // mode：画面（radar = 雨雲レーダーと天気、clock = 時計だけ） ／ clockQuake：時計だけの画面でも地震を知らせる最大震度（0 = 知らせない）
+// cfStyle / cfBg / cfBright / cfDate / cfDigital / cfSec：時計だけの画面の時計の種類・背景・背景の明るさ・日付・デジタルの時刻・秒針（clockface.js）
 const settings = Object.assign({ mode: 'radar', animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
-  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto', clockQuake: 0 }, store.get('settings', {}));
+  wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto', clockQuake: 0,
+  cfStyle: 'standard', cfBg: 'none', cfBright: 0.8, cfDate: true, cfDigital: true, cfSec: true }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
@@ -648,8 +650,6 @@ function tickClock() {
   document.querySelectorAll('.analog').forEach((el) => el.setAttribute('aria-label', `${d.getHours()}時${d.getMinutes()}分`));
   const date = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
   document.querySelectorAll('.js-date').forEach((el) => { if (el.textContent !== date) el.textContent = date; });
-  const time = `${d.getHours()}:${pad(d.getMinutes())}`;
-  document.querySelectorAll('.js-time').forEach((el) => { if (el.textContent !== time) el.textContent = time; });
   applyClockSize();
   applyDim();
 }
@@ -686,7 +686,8 @@ document.addEventListener('pointerup', requestWake, { passive: true });
 function renderHomeInfo() {
   if (!home) { $('home-info').textContent = '未設定'; return; }
   const src = home.source === 'gps' ? '現在地' : home.source === 'manual' ? '手動で指定' : '仮の位置（東京駅）';
-  $('home-info').textContent = `${src}：北緯 ${home.lat.toFixed(3)}° 東経 ${home.lng.toFixed(3)}° ／ 拡大率 ${settings.zoom}（天気の画面 ${settings.calmZoom}）`;
+  $('home-info').textContent = `${src}：北緯 ${home.lat.toFixed(3)}° 東経 ${home.lng.toFixed(3)}°` +
+    (CLOCK_ONLY ? '' : ` ／ 拡大率 ${settings.zoom}（天気の画面 ${settings.calmZoom}）`);
 }
 
 function openSettings() {
@@ -777,7 +778,7 @@ $('btn-reload').addEventListener('click', () => location.reload());
 // ---------------------------------------------------------------- 新しい版への自動更新
 // ホーム画面から開いたアプリは開きっぱなしになり、古いファイルのまま動き続けることがある。
 // 定期的に version.json を確認し、新しい版が公開されていたらファイルを取り直して読み込み直す。
-const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'wx-split.js', 'weather.js', 'calm.js', 'quake.js', 'quake-areas.js', 'manifest.webmanifest'];
+const APP_FILES = ['./', 'index.html', 'style.css', 'app.js', 'wx-split.js', 'weather.js', 'calm.js', 'quake.js', 'quake-areas.js', 'clockface.js', 'manifest.webmanifest'];
 let updatingApp = false;
 async function checkAppUpdate() {
   if (updatingApp || document.body.classList.contains('quake-mode')) return;   // 地震の表示中は切り替えない
@@ -810,12 +811,7 @@ if (Number.isFinite(qLat) && Number.isFinite(qLng)) home = { lat: qLat, lng: qLn
 if (CLOCK_ONLY) {
   // 時計だけの画面。位置も雨雲も取りに行かない
   document.body.classList.add('clock-only');
-  const big = $('analog').cloneNode(true);
-  big.removeAttribute('id');
-  big.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-  big.classList.add('big-analog');
-  $('bc-clock').appendChild(big);
-  tickClock();
+  tickClock();   // 時計と背景は clockface.js が描く
   // 地震の画面を出すときのために地図の位置だけ決めておく（地図の画像は地震のときまで読み込まない）
   map.setView(home ? [home.lat, home.lng] : [DEFAULT_HOME.lat, DEFAULT_HOME.lng], 6, { animate: false });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') requestWake(); });

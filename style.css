@@ -229,13 +229,14 @@ body.ui-info-mini:not(.quake-mode) #info .rain-outlook { font-size: 12px; margin
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize, #opt-mode, #opt-clockquake {
+.sheet select {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option, #opt-mode option, #opt-clockquake option { color: #000; }
+.sheet select option, .sheet select optgroup { color: #000; }
+.sheet select { max-width: 58%; }
 
 /* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
 .warn {
@@ -295,6 +296,10 @@ body.has-thunder:not(.quake-mode):not(.frame-not-now) #legend .lg-th { display: 
 .row input[type=range] { width: 160px; accent-color: var(--accent); }
 .row .note { display: block; margin: 2px 0 0; }
 .group { padding: 12px 0; border-bottom: 1px solid var(--line); }
+/* 設定の見出し（項目のまとまりごと） */
+.sg { margin: 22px 0 0; padding-bottom: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); border-bottom: 1px solid var(--line); }
+/* 選んでいる画面に関係する項目だけを出す */
+body.clock-only .only-radar, body:not(.clock-only) .only-clock { display: none !important; }
 .group-title { font-size: 17px; margin-bottom: 6px; }
 .note { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 4px 0; }
 .note.small { font-size: 12px; margin-top: 14px; }
@@ -657,26 +662,78 @@ body:not(.calm-mode) .sat-time, body.quake-mode .sat-time { display: none; }
 }
 body.quake-mode #btn-mode { display: none; }
 
-/* ---------- 時計だけの画面（設定で「時計だけ」。app.js が body に .clock-only を付ける） ---------- */
+/* ---------- 時計だけの画面（設定で「時計だけ」。app.js が body に .clock-only を付け、clockface.js が中身を作る） ---------- */
 .bigclock { display: none; }
 body.clock-only #calm, body.clock-only #sat-time, body.clock-only #warn,
 body.clock-only #timeline, body.clock-only #obs, body.clock-only #btn-mode { display: none !important; }
 /* 地図・時計欄・凡例は、地震の画面のときだけ出す（設定で「地震を知らせる」にしたとき） */
 body.clock-only:not(.quake-mode) #map, body.clock-only:not(.quake-mode) #info, body.clock-only:not(.quake-mode) #legend,
 body.clock-only.quake-mode .bigclock { display: none !important; }
-body:not(.clock-only) .clock-row { display: none; }
-body.clock-only { background: #070a11; }
+body.clock-only { background: #000; }
 body.clock-only .bigclock {
-  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 900;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 900; overflow: hidden; background: #000;
+  display: flex; align-items: center; justify-content: center;
+}
+.bc-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.bc-main {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding: calc(var(--sat) + var(--gap)) calc(var(--sar) + var(--gap)) calc(var(--sab) + var(--gap)) calc(var(--sal) + var(--gap));
 }
-/* 画面の短い辺の7割ほどの大きさにする（下に日付と時刻を出す分を残す） */
-.bigclock .big-analog { display: block; width: 72vmin; height: 72vmin; max-width: 100%; transition: none; }
+/* 時計は画面の短い辺の7割ほど。下に文字を出さないときは少し大きくする */
+.bc-clock svg { display: block; width: 72vmin; height: 72vmin; overflow: visible; }
+.bigclock.no-text .bc-clock svg { width: 84vmin; height: 84vmin; }
 .bc-text { margin-top: 3.2vmin; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bc-text:empty, .bigclock.no-text .bc-text { display: none; }
 .bc-date { font-size: 5.2vmin; font-weight: 700; }
-.bc-time { margin-left: 0.8em; font-size: 5.2vmin; font-weight: 400; color: var(--muted); }
+.bc-time { font-size: 5.2vmin; font-weight: 400; color: rgba(243, 246, 251, 0.75); }
+.bc-date:not(:empty) + .bc-time:not(:empty) { margin-left: 0.8em; }
+.bc-date:empty, .bc-time:empty { display: none; }
+/* 背景があるときは、時計と文字に影を付けて読みやすくする */
+.bigclock.has-bg .bc-clock, .bigclock.has-bg .bc-text { -webkit-filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7)); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7)); }
+.bigclock.no-sec .cf-s, .bigclock.no-sec .k-ss { display: none; }
+.bc-info, .bc-credit {
+  position: absolute; bottom: calc(var(--sab) + 10px); font-size: 12px; color: rgba(243, 246, 251, 0.55);
+  text-shadow: 0 1px 3px #000; white-space: nowrap;
+}
+.bc-info { left: calc(var(--sal) + 14px); font-size: 14px; color: rgba(243, 246, 251, 0.7); }
+.bc-credit { right: calc(var(--sar) + 14px); }
 /* 設定ボタンは目立たないようにする（触れば分かる程度） */
 body.clock-only #btn-settings { opacity: 0.45; }
-/* 時計だけのときは、関係のない設定を隠す */
-body.clock-only .sheet-inner > *:not(.sheet-head):not(.keep-clock) { display: none; }
+
+/* 時計の種類 */
+.cf-standard .k-face { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.35); stroke-width: 2; }
+.bigclock.has-bg .cf-standard .k-face { fill: rgba(6, 10, 18, 0.35); }
+.cf-standard .k-ma { stroke: #f3f6fb; stroke-width: 4; stroke-linecap: round; }
+.cf-standard .k-mi { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1.5; stroke-linecap: round; }
+.cf-standard .k-num { fill: #f3f6fb; font-size: 20px; font-weight: 600; }
+.cf-standard .k-h, .cf-standard .k-m { stroke: #f3f6fb; stroke-linecap: round; }
+.cf-standard .k-h { stroke-width: 8; }
+.cf-standard .k-m { stroke-width: 5; }
+.cf-standard .k-s { stroke: #ff3b5c; stroke-width: 2; stroke-linecap: round; }
+.cf-standard .k-cap { fill: #ff3b5c; }
+.k-num, .k-rnum { text-anchor: middle; dominant-baseline: central; }
+
+.cf-minimal .k-mt { stroke: rgba(255, 255, 255, 0.85); stroke-width: 2.2; stroke-linecap: round; }
+.cf-minimal .k-mt.top { stroke-width: 4; }
+.cf-minimal .k-h, .cf-minimal .k-m { stroke: #fff; stroke-linecap: round; }
+.cf-minimal .k-h { stroke-width: 5; }
+.cf-minimal .k-m { stroke-width: 3; }
+.cf-minimal .k-s { stroke: #ff9f0a; stroke-width: 1.2; stroke-linecap: round; }
+
+.cf-roman .k-rnum { font-family: Georgia, "Times New Roman", serif; font-size: 15px; fill: #231f18; }
+
+.cf-neon { -webkit-filter: drop-shadow(0 0 2px rgba(46, 230, 255, 0.9)) drop-shadow(0 0 9px rgba(255, 79, 216, 0.55)); filter: drop-shadow(0 0 2px rgba(46, 230, 255, 0.9)) drop-shadow(0 0 9px rgba(255, 79, 216, 0.55)); }
+.cf-neon .k-ring { fill: none; stroke: #2ee6ff; stroke-width: 1.6; }
+.cf-neon .k-ring2 { fill: none; stroke: rgba(46, 230, 255, 0.28); stroke-width: 0.8; }
+.cf-neon .k-ma { stroke: #2ee6ff; stroke-width: 2.4; stroke-linecap: round; }
+.cf-neon .k-mi { stroke: rgba(46, 230, 255, 0.55); stroke-width: 1; }
+.cf-neon .k-num { fill: #2ee6ff; font-size: 17px; font-weight: 300; }
+.cf-neon .k-h { stroke: #ff4fd8; stroke-width: 5; stroke-linecap: round; }
+.cf-neon .k-m { stroke: #2ee6ff; stroke-width: 3; stroke-linecap: round; }
+.cf-neon .k-s { stroke: #ffe45c; stroke-width: 1.3; stroke-linecap: round; }
+.cf-neon .k-cap { fill: #ffe45c; }
+
+/* デジタル（数字だけ） */
+.k-dig { font-size: 25vmin; font-weight: 200; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.k-dig .k-ss { font-size: 0.36em; font-weight: 300; margin-left: 0.08em; color: rgba(243, 246, 251, 0.7); }
+.bigclock.cf-is-digital .bc-text { margin-top: 2vmin; }
