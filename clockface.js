@@ -1,10 +1,14 @@
 'use strict';
 /*
  * 時計だけの画面：時計の種類と背景
- *  - 時計：いつもの／リアル／シンプル／ローマ数字／ネオン／デジタル（数字だけ）
- *  - 背景：なし／満月／今の月／太陽系の惑星／星雲／天の川／地球（いつも昼・今の昼と夜）／デジタルな地球／今の空の色
- * 月と地球は NASA の画像（img/ に同梱）を球に貼って描き、ほかは端末の中で計算して描く。
- * 天体の位置はすべて端末の時計から計算するので、通信はしない（同梱の画像を初めて読むときだけ、このサイトから読む）。
+ *  - 時計：針の時計（いつもの／リアル／駅／金と黒／ローマ数字／カラフル／シンプル／ネオン）、
+ *          変わった時計（リング／24時間／十二支）、数字の時計（デジタル／LED／めくり式／ニキシー管／ことば）
+ *  - 背景：今の様子（雨雲レーダー／ひまわりから見た地球／今の太陽）、月（満月／今の月）、
+ *          宇宙（今の星空／太陽系の惑星／星雲／天の川／オーロラ）、地球（いつも昼／今の昼と夜／夜の地球／デジタル）、
+ *          空と色（今の空の色／木の板／好きな色／好きな写真）
+ * 月と地球は NASA の画像（img/ に同梱）を球に貼って描き、星は同梱の星表（img/stars.json）から描く。
+ * 天体の位置は端末の時計から計算する。通信するのは「今の様子」の背景を選んだときだけ
+ * （雨雲：気象庁と国土地理院、ひまわり：気象庁、太陽：NASA の SDO）。
  * app.js の settings / saveSettings / $ / pad / WEEK / home / DEFAULT_HOME / CLOCK_ONLY を使う。
  */
 const ClockFace = (() => {
@@ -102,42 +106,256 @@ const ClockFace = (() => {
       nums(63, [null, null, 3, null, null, 6, null, null, 9, null, null, 12], 'k-num') +
       lineHand('cf-h', 8, 46, 'k-h') + lineHand('cf-m', 10, 74, 'k-m') + lineHand('cf-s', 16, 82, 'k-s') +
       '<circle class="k-cap" r="4"/>',
-  };
 
-  let style = '';
-  function build() {
-    style = (STYLES[settings.cfStyle] || settings.cfStyle === 'digital') ? settings.cfStyle : 'standard';
-    const box = $('bc-clock');
-    if (style === 'digital') {
-      box.innerHTML = '<div class="k-dig"><span class="k-hm"></span><span class="k-ss"></span></div>';
-    } else {
-      box.innerHTML = `<svg class="cf-${style}" viewBox="-100 -100 200 200" role="img" aria-label="時計">${STYLES[style]()}</svg>`;
-    }
-    big.classList.toggle('cf-is-digital', style === 'digital');
-    big.classList.toggle('no-sec', !settings.cfSec);
-    const digital = settings.cfDigital && style !== 'digital';
-    big.classList.toggle('no-text', !settings.cfDate && !digital);
-    $('row-cfdigital').classList.toggle('hidden', style === 'digital');
-    $('lbl-cfsec').textContent = style === 'digital' ? '秒' : '秒針';
-    lastText = '';
-    tick();
+    // 駅のホームにあるような、白い文字盤に太い棒の目盛り
+    station: () =>
+      '<circle r="99" fill="#1c1e22"/><circle r="94" fill="#fbfbf8"/>' +
+      ticks(60, (i) => (i % 5 === 0 ? [64, 88, 'ma'] : [81, 88, 'mi'])).replace(/class="ma"/g, 'stroke="#111" stroke-width="6.5"').replace(/class="mi"/g, 'stroke="#111" stroke-width="2.2"') +
+      '<g class="cf-h"><rect x="-5.4" y="-56" width="10.8" height="72" fill="#111"/></g>' +
+      '<g class="cf-m"><rect x="-3.9" y="-85" width="7.8" height="105" fill="#111"/></g>' +
+      '<g class="cf-s"><line x1="0" y1="26" x2="0" y2="-82" stroke="#d0021b" stroke-width="1.8"/></g>' +
+      '<circle r="3.2" fill="#d0021b"/>',
+
+    // 金の縁と黒い文字盤
+    gold: () => {
+      let idx = '';
+      for (let i = 0; i < 12; i++) {
+        idx += i === 0
+          ? '<rect x="-6.2" y="-86" width="4.6" height="18" fill="url(#kg-idx)"/><rect x="1.6" y="-86" width="4.6" height="18" fill="url(#kg-idx)"/>'
+          : `<rect transform="rotate(${i * 30})" x="-2.3" y="-86" width="4.6" height="${i % 3 === 0 ? 18 : 13}" fill="url(#kg-idx)"/>`;
+      }
+      return '<defs><linearGradient id="kg-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7e3a1"/><stop offset=".45" stop-color="#b8892f"/><stop offset=".7" stop-color="#f0d27a"/><stop offset="1" stop-color="#6e4d12"/></linearGradient>' +
+        '<radialGradient id="kg-dial" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#2c2c31"/><stop offset="1" stop-color="#09090b"/></radialGradient>' +
+        '<linearGradient id="kg-idx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f6a22"/><stop offset=".5" stop-color="#fbe7a6"/><stop offset="1" stop-color="#8f6a22"/></linearGradient></defs>' +
+        '<circle r="99" fill="url(#kg-rim)"/><circle r="91" fill="url(#kg-dial)"/>' +
+        ticks(60, (i) => (i % 5 === 0 ? null : [86, 89, 'mi'])).replace(/class="mi"/g, 'stroke="#b8892f" stroke-width=".8"') + idx +
+        '<g class="cf-h"><path d="M0,-50 L4.8,-8 L0,10 L-4.8,-8 Z" fill="url(#kg-idx)"/></g>' +
+        '<g class="cf-m"><path d="M0,-82 L3.8,-8 L0,12 L-3.8,-8 Z" fill="url(#kg-idx)"/></g>' +
+        '<g class="cf-s"><line x1="0" y1="20" x2="0" y2="-86" stroke="#f0d27a" stroke-width=".9"/></g>' +
+        '<circle r="4" fill="#f0d27a"/>';
+    },
+
+    // 色とりどりの数字。外側に分の数字（5・10・15…）があるので、時計の読み方の練習にもなる
+    kids: () => {
+      const COL = ['#ff5a5f', '#ff9f1c', '#f4c20d', '#58c46b', '#2ec4b6', '#3a86ff', '#8338ec', '#ff006e', '#fb5607', '#06b88a', '#118ab2', '#ef476f'];
+      let s = '<circle r="98" fill="#fffdf6" stroke="#ffd23f" stroke-width="4"/>' +
+        ticks(60, (i) => (i % 5 === 0 ? [75, 81, 'ma'] : [78, 81, 'mi'])).replace(/class="ma"/g, 'stroke="#8d939c" stroke-width="1.8"').replace(/class="mi"/g, 'stroke="#c9ccd2" stroke-width=".9"');
+      for (let i = 0; i < 12; i++) {
+        const a = i * 30 * RAD;
+        s += `<text x="${f2(Math.sin(a) * 88)}" y="${f2(-Math.cos(a) * 88)}" class="k-kmin">${i * 5}</text>`;
+        const b = (i + 1) * 30 * RAD, x = f2(Math.sin(b) * 60), y = f2(-Math.cos(b) * 60);
+        s += `<circle cx="${x}" cy="${y}" r="11.5" fill="${COL[i]}"/><text x="${x}" y="${y}" class="k-knum">${i + 1}</text>`;
+      }
+      return s +
+        '<g class="cf-h"><line x1="0" y1="8" x2="0" y2="-40" stroke="#ff5a5f" stroke-width="8" stroke-linecap="round"/></g>' +
+        '<g class="cf-m"><line x1="0" y1="10" x2="0" y2="-70" stroke="#3a86ff" stroke-width="5" stroke-linecap="round"/></g>' +
+        '<g class="cf-s"><line x1="0" y1="14" x2="0" y2="-76" stroke="#444" stroke-width="1.4" stroke-linecap="round"/></g>' +
+        '<circle r="5" fill="#f4c20d" stroke="#fff" stroke-width="1.5"/>';
+    },
+
+    // 時・分・秒の輪が伸びていく。真ん中に時刻
+    ring: () => {
+      const arc = (cls, r, w, col) => {
+        const c = f2(2 * Math.PI * r);
+        return `<circle r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="${w}"/>` +
+          `<circle class="${cls}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-c="${c}"/>`;
+      };
+      return arc('k-rh', 60, 12, '#ff5e8a') + arc('k-rm', 76, 10, '#43c6f0') + `<g class="k-ss">${arc('k-rs', 90, 5, '#b6f05a')}</g>` +
+        '<text class="k-rt" y="-3"></text><text class="k-rsec k-ss" y="24"></text>';
+    },
+
+    // 24時間でひと回り。上が正午、下が真夜中。明るいところが今日の昼（日の出〜日の入り）
+    h24: () => {
+      const t = sunTimes(new Date());
+      const ang = (hr) => (hr / 24 * 360 + 180) % 360;
+      let s = '<defs><linearGradient id="k24-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe8a3"/><stop offset="1" stop-color="#7cc3f5"/></linearGradient></defs>' +
+        '<circle r="98" fill="#0f1729" stroke="rgba(255,255,255,.3)" stroke-width="1.5"/><circle r="66" fill="#16223c"/>';
+      if (t.rise != null && t.set != null) s += sector(ang(t.rise), ang(t.set), 66, 'url(#k24-day)');
+      else if (t.up) s += '<circle r="66" fill="url(#k24-day)"/>';   // 白夜
+      s += ticks(96, (i) => (i % 4 === 0 ? [86, 95, 'ma'] : [91, 95, 'mi'])).replace(/class="ma"/g, 'stroke="rgba(255,255,255,.85)" stroke-width="1.6"').replace(/class="mi"/g, 'stroke="rgba(255,255,255,.35)" stroke-width=".7"');
+      for (let hr = 0; hr < 24; hr++) {
+        const a = ang(hr) * RAD, k = hr % 6 === 0;
+        s += `<text x="${f2(Math.sin(a) * 76)}" y="${f2(-Math.cos(a) * 76)}" class="k-24n${k ? ' big' : ''}">${hr}</text>`;
+      }
+      const hm = (h) => (h == null ? '--:--' : `${Math.floor(h)}:${pad(Math.floor((h % 1) * 60))}`);
+      return s + `<text class="k-24t" y="40">日の出 ${hm(t.rise)}　日の入り ${hm(t.set)}</text>` +
+        '<g class="cf-m"><line x1="0" y1="10" x2="0" y2="-90" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g>' +
+        '<g class="cf-day"><line x1="0" y1="0" x2="0" y2="-52" stroke="#ffd34d" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<circle cy="-56" r="7.5" fill="#ffd34d" stroke="#7a5200" stroke-width="1"/></g>' +
+        '<g class="cf-s"><line x1="0" y1="14" x2="0" y2="-92" stroke="#ff4d6a" stroke-width="1"/></g>' +
+        '<circle r="4" fill="#fff"/>';
+    },
+
+    // 十二支の時計（昔の時刻）。上が午（正午）、下が子（真夜中）。針は1日でひと回り
+    eto: () => {
+      const ETO = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+      const KANA = ['ね', 'うし', 'とら', 'う', 'たつ', 'み', 'うま', 'ひつじ', 'さる', 'とり', 'いぬ', 'い'];
+      const t = sunTimes(new Date());
+      const ang = (hr) => (hr / 24 * 360 + 180) % 360;
+      let s = '<defs><radialGradient id="ke-paper" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#f8f1df"/><stop offset="1" stop-color="#e3d2ab"/></radialGradient>' +
+        '<linearGradient id="ke-rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a4e2a"/><stop offset="1" stop-color="#3b2312"/></linearGradient></defs>' +
+        '<circle r="99" fill="url(#ke-rim)"/><circle r="93" fill="url(#ke-paper)"/>';
+      if (t.rise != null && t.set != null) s += sector(ang(t.rise), ang(t.set), 93, 'rgba(255,190,90,.16)');   // 昼の間
+      for (let i = 0; i < 12; i++) {
+        const b = (180 + 15 + i * 30) * RAD;
+        s += `<line x1="${f2(Math.sin(b) * 40)}" y1="${f2(-Math.cos(b) * 40)}" x2="${f2(Math.sin(b) * 93)}" y2="${f2(-Math.cos(b) * 93)}" stroke="#6b5236" stroke-width=".8"/>`;
+        for (let k = 1; k < 4; k++) {
+          const c = (180 + 15 + i * 30 + k * 7.5) * RAD;
+          s += `<line x1="${f2(Math.sin(c) * 88)}" y1="${f2(-Math.cos(c) * 88)}" x2="${f2(Math.sin(c) * 93)}" y2="${f2(-Math.cos(c) * 93)}" stroke="#6b5236" stroke-width=".6"/>`;
+        }
+        const a = (180 + i * 30) * RAD;
+        s += `<text x="${f2(Math.sin(a) * 72)}" y="${f2(-Math.cos(a) * 72)}" class="k-eto">${ETO[i]}</text>`;
+        s += `<text x="${f2(Math.sin(a) * 54)}" y="${f2(-Math.cos(a) * 54)}" class="k-etok">${KANA[i]}</text>`;
+      }
+      return s + '<circle r="40" fill="none" stroke="#6b5236" stroke-width=".8"/>' +
+        '<text class="k-etonow" y="21"></text><text class="k-etobell" y="32"></text>' +
+        '<g class="cf-day"><path d="M0,-88 L3,-30 L1.6,0 L-1.6,0 L-3,-30 Z" fill="#8b1e1e"/></g>' +
+        '<circle r="4.2" fill="#3b2312"/>';
+    },
+  };
+  // 時計を描くときに使う：扇形
+  function sector(a1, a2, r, fill) {
+    const p = (a) => `${f2(Math.sin(a * RAD) * r)},${f2(-Math.cos(a * RAD) * r)}`;
+    const large = ((a2 - a1 + 360) % 360) > 180 ? 1 : 0;
+    return `<path d="M0,0 L${p(a1)} A${r},${r} 0 ${large} 1 ${p(a2)} Z" fill="${fill}"/>`;
   }
 
-  let lastText = '';
+  // 数字の時計（HTML で作る）。data-w / data-h は文字の大きさ 1 に対する幅と高さで、fit() が画面に合わせる
+  const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', ' ': '' };
+  function segDigit(x, id) {   // 7セグメントの1けた（幅 60・高さ 100）
+    const Hs = (yc) => `${x + 7},${yc} ${x + 12},${yc - 5} ${x + 38},${yc - 5} ${x + 43},${yc} ${x + 38},${yc + 5} ${x + 12},${yc + 5}`;
+    const Vs = (xc, y1, y2) => `${xc},${y1 + 2} ${xc + 5},${y1 + 7} ${xc + 5},${y2 - 7} ${xc},${y2 - 2} ${xc - 5},${y2 - 7} ${xc - 5},${y1 + 7}`;
+    const P = { a: Hs(10), g: Hs(50), d: Hs(90), f: Vs(x + 5, 10, 50), b: Vs(x + 45, 10, 50), e: Vs(x + 5, 50, 90), c: Vs(x + 45, 50, 90) };
+    return `<g data-d="${id}">` + Object.keys(P).map((k) => `<polygon data-s="${k}" points="${P[k]}"/>`).join('') + '</g>';
+  }
+  const HTML = {
+    digital: () => '<div class="k-dig"><span class="k-hm"></span><span class="k-ss"></span></div>',
+    seg7: () => {
+      const sec = settings.cfSec;
+      let s = segDigit(0, 'h1') + segDigit(60, 'h2') + '<circle cx="130" cy="32" r="5.5" class="on"/><circle cx="130" cy="70" r="5.5" class="on"/>' +
+        segDigit(150, 'm1') + segDigit(210, 'm2');
+      let w = 270;
+      if (sec) {
+        s += '<g transform="translate(282,45) scale(.55)">' + segDigit(0, 's1') + segDigit(60, 's2') + '</g>';
+        w = 282 + 66 + 6;
+      }
+      return `<div class="k-seg" data-w="${(w / 100).toFixed(2)}" data-h="1.05"><svg viewBox="-4 0 ${w + 4} 100" style="width:${((w + 4) / 100).toFixed(2)}em;height:1em"><g transform="skewX(-6) translate(6,0)">${s}</g></svg></div>`;
+    },
+    flip: () => {
+      const sec = settings.cfSec;
+      return `<div class="k-flip" data-w="${sec ? 3.5 : 2.8}" data-h="1.4"><div class="fc" data-k="h"><span></span></div><div class="fc" data-k="m"><span></span></div>` +
+        (sec ? '<div class="fc fs" data-k="s"><span></span></div>' : '') + '</div>';
+    },
+    nixie: () => {
+      const sec = settings.cfSec;
+      const tube = (k) => `<span class="nx"><b data-k="${k}"></b></span>`;
+      const colon = '<span class="nc"><i></i><i></i></span>';
+      return `<div class="k-nixie" data-w="${sec ? 5.6 : 3.7}" data-h="1.6">${tube('h1')}${tube('h2')}${colon}${tube('m1')}${tube('m2')}` +
+        (sec ? colon + tube('s1') + tube('s2') : '') + '</div>';
+    },
+    words: () => `<div class="k-words" data-w="4.6" data-h="${settings.cfSec ? 3.3 : 2.9}"><div class="w1"></div><div class="w2"></div><div class="w3"></div><div class="w4 k-ss"></div></div>`,
+  };
+  // 数字だけの時計（下の「デジタルの時刻」は出さない）
+  const TEXTUAL = { digital: 1, seg7: 1, flip: 1, nixie: 1, words: 1, ring: 1 };
+  const KAN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const kan = (n) => (n < 10 ? (n ? KAN[n] : '零') : (n >= 20 ? KAN[Math.floor(n / 10)] : '') + '十' + KAN[n % 10]);
+
+  let style = '', builtDay = '';
+  const validStyle = (v) => (STYLES[v] || HTML[v] ? v : 'standard');
+  function build() {
+    style = validStyle(settings.cfStyle);
+    builtDay = new Date().toDateString();
+    const box = $('bc-clock');
+    if (HTML[style]) box.innerHTML = HTML[style]();
+    else box.innerHTML = `<svg class="cf-${style}" viewBox="-100 -100 200 200" role="img" aria-label="時計">${STYLES[style]()}</svg>`;
+    big.classList.toggle('cf-is-digital', style === 'digital');
+    big.classList.toggle('cf-is-html', !!HTML[style]);
+    big.classList.toggle('no-sec', !settings.cfSec);
+    const digital = settings.cfDigital && !TEXTUAL[style];
+    big.classList.toggle('no-text', !settings.cfDate && !digital);
+    syncRows();
+    lastText = ''; lastVals = {};
+    fit();
+    tick();
+  }
+  // 数字の時計の文字の大きさを、画面に収まるように決める
+  function fit() {
+    const el = $('bc-clock').firstElementChild;
+    if (!el || !el.getAttribute('data-w')) return;
+    const w = parseFloat(el.getAttribute('data-w')), h = parseFloat(el.getAttribute('data-h'));
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const room = big.classList.contains('no-text') ? 0.7 : 0.56;
+    el.style.fontSize = Math.max(20, Math.min(vw * 0.88 / w, vh * room / h)).toFixed(1) + 'px';
+  }
+
+  let lastText = '', lastVals = {};
+  const changed = (k, v) => { if (lastVals[k] === v) return false; lastVals[k] = v; return true; };
+  const UPD = {
+    digital: (d, hm, S) => {
+      big.querySelector('.k-hm').textContent = hm;
+      big.querySelector('.k-ss').textContent = ':' + pad(S);
+    },
+    ring: (d, hm, S) => {
+      const M = d.getMinutes(), h = (d.getHours() % 12) + M / 60;
+      const set = (cls, frac) => { const e = big.querySelector('.' + cls); const c = parseFloat(e.getAttribute('data-c')); e.setAttribute('stroke-dashoffset', f2(c * (1 - frac))); };
+      set('k-rh', h / 12); set('k-rm', (M + S / 60) / 60); set('k-rs', S / 60);
+      big.querySelector('.k-rt').textContent = hm;
+      big.querySelector('.k-rsec').textContent = pad(S);
+    },
+    seg7: (d, hm, S) => {
+      const H = d.getHours(), M = d.getMinutes();
+      const v = { h1: H >= 10 ? String(Math.floor(H / 10)) : ' ', h2: String(H % 10), m1: String(Math.floor(M / 10)), m2: String(M % 10), s1: String(Math.floor(S / 10)), s2: String(S % 10) };
+      Object.keys(v).forEach((k) => {
+        if (!changed(k, v[k])) return;
+        const g = big.querySelector(`[data-d="${k}"]`);
+        if (!g) return;
+        const on = SEG[v[k]];
+        g.querySelectorAll('polygon').forEach((p) => p.setAttribute('class', on.indexOf(p.getAttribute('data-s')) >= 0 ? 'on' : ''));
+      });
+    },
+    flip: (d, hm, S) => {
+      const v = { h: String(d.getHours()), m: pad(d.getMinutes()), s: pad(S) };
+      big.querySelectorAll('.fc').forEach((c) => {
+        const k = c.getAttribute('data-k');
+        if (!changed(k, v[k])) return;
+        c.firstElementChild.textContent = v[k];
+        c.classList.remove('chg'); void c.offsetWidth; c.classList.add('chg');
+      });
+    },
+    nixie: (d, hm, S) => {
+      const H = d.getHours(), M = d.getMinutes();
+      const v = { h1: String(Math.floor(H / 10)), h2: String(H % 10), m1: String(Math.floor(M / 10)), m2: String(M % 10), s1: String(Math.floor(S / 10)), s2: String(S % 10) };
+      big.querySelectorAll('.nx b').forEach((b) => { const k = b.getAttribute('data-k'); if (changed(k, v[k])) b.textContent = v[k]; });
+    },
+    words: (d, hm, S) => {
+      const H = d.getHours(), M = d.getMinutes();
+      const v = [H < 12 ? '午前' : '午後', kan(H % 12 === 0 && H >= 12 ? 12 : H % 12) + '時', M ? kan(M) + '分' : 'ちょうど', kan(S) + '秒'];
+      if (H === 0) v[1] = '零時';
+      ['.w1', '.w2', '.w3', '.w4'].forEach((sel, i) => { if (changed(sel, v[i])) big.querySelector(sel).textContent = v[i]; });
+    },
+    eto: (d) => {
+      const BELL = ['夜九つ', '夜八つ', '暁七つ', '明け六つ', '朝五つ', '昼四つ', '昼九つ', '昼八つ', '夕七つ', '暮れ六つ', '夜五つ', '夜四つ'];
+      const ETO = '子丑寅卯辰巳午未申酉戌亥';
+      const i = Math.floor(((d.getHours() + d.getMinutes() / 60 + 1) % 24) / 2);
+      if (!changed('eto', i)) return;
+      big.querySelector('.k-etonow').textContent = ETO[i] + 'の刻';
+      big.querySelector('.k-etobell').textContent = BELL[i];
+    },
+  };
+
   function tick() {
     const d = new Date();
+    if ((style === 'h24' || style === 'eto') && builtDay !== d.toDateString()) { build(); return; }   // 日の出・日の入りを描き直す
     const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
     const rot = (sel, deg) => { const e = big.querySelector(sel); if (e) e.setAttribute('transform', `rotate(${deg})`); };
     rot('.cf-h', f2(h * 30));
     rot('.cf-m', f2(m * 6));
     rot('.cf-s', s * 6);
+    rot('.cf-day', f2(((d.getHours() + m / 60) / 24 * 360 + 180) % 360));
     const hm = `${d.getHours()}:${pad(d.getMinutes())}`;
-    if (style === 'digital') {
-      big.querySelector('.k-hm').textContent = hm;
-      big.querySelector('.k-ss').textContent = ':' + pad(s);
-    }
+    if (UPD[style]) UPD[style](d, hm, s);
     const date = settings.cfDate ? `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）` : '';
-    const time = settings.cfDigital && style !== 'digital' ? hm : '';
+    const time = settings.cfDigital && !TEXTUAL[style] ? hm : '';
     const t = date + '|' + time;
     if (t !== lastText) { lastText = t; $('bc-date').textContent = date; $('bc-time').textContent = time; }
   }
@@ -198,6 +416,38 @@ const ClockFace = (() => {
     const ha = lng * RAD - s.subLon;   // 時角（太陽が真上にある地点との経度の差）
     return Math.asin(Math.sin(lat * RAD) * Math.sin(s.dec) + Math.cos(lat * RAD) * Math.cos(s.dec) * Math.cos(ha)) / RAD;
   }
+  // 今日の日の出・日の入り（時、端末の時刻で）。5分ごとに太陽の高さを調べて求める
+  function sunTimes(date) {
+    const p = here(), d0 = new Date(date); d0.setHours(0, 0, 0, 0);
+    const T0 = d0.getTime(), H0 = -0.833;
+    let rise = null, set = null, prev = sunAlt(T0, p.lat, p.lng);
+    for (let k = 1; k <= 288; k++) {
+      const a = sunAlt(T0 + k * 300000, p.lat, p.lng);
+      const f = (H0 - prev) / (a - prev);
+      if (rise == null && prev < H0 && a >= H0) rise = (k - 1 + f) / 12;
+      if (set == null && prev >= H0 && a < H0) set = (k - 1 + f) / 12;
+      prev = a;
+    }
+    return { rise, set, up: prev >= H0 };
+  }
+  // 月の黄経・黄緯（ラジアン）
+  function moonPos(t) {
+    const d = daysJ2000(t);
+    const Mm = (134.963 + 13.064993 * d) * RAD, D = (297.850 + 12.190749 * d) * RAD, Ms = (357.529 + 0.98560028 * d) * RAD;
+    const F = (93.272 + 13.229350 * d) * RAD;
+    const lon = 218.316 + 13.176396 * d + 6.289 * Math.sin(Mm) - 1.274 * Math.sin(Mm - 2 * D) + 0.658 * Math.sin(2 * D) -
+      0.186 * Math.sin(Ms) - 0.059 * Math.sin(2 * Mm - 2 * D) - 0.057 * Math.sin(Mm - 2 * D + Ms);
+    return { lon: lon * RAD, lat: 5.128 * Math.sin(F) * RAD };
+  }
+  // 黄道座標 → 赤道座標（赤経・赤緯、ラジアン）
+  function eclToEq(lon, lat) {
+    const e = 23.439 * RAD;
+    return {
+      ra: Math.atan2(Math.sin(lon) * Math.cos(e) - Math.tan(lat) * Math.sin(e), Math.cos(lon)),
+      dec: Math.asin(Math.sin(lat) * Math.cos(e) + Math.cos(lat) * Math.sin(e) * Math.sin(lon)),
+    };
+  }
+  const gmst = (t) => (280.46061837 + 360.98564736629 * daysJ2000(t)) * RAD;
   const here = () => (home ? { lat: home.lat, lng: home.lng } : { lat: DEFAULT_HOME.lat, lng: DEFAULT_HOME.lng });
 
   // ================================================================ 背景
@@ -461,8 +711,8 @@ const ClockFace = (() => {
     };
   }
   const fbm = (n, x, y, oct) => { let s = 0, a = 0.5, f = 1, t = 0; for (let o = 0; o < oct; o++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.03; } return s / t; };
-  function lowRes(fn) {   // 粗く計算してから引き伸ばす（ぼかしも兼ねる）
-    const w = Math.ceil(W / 3), h = Math.ceil(H / 3), m = Math.min(w, h);
+  function lowRes(fn, div) {   // 粗く計算してから引き伸ばす（ぼかしも兼ねる）
+    const k = div || 3, w = Math.ceil(W / k), h = Math.ceil(H / k), m = Math.min(w, h);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d'), img = x.createImageData(w, h), out = img.data, col = [0, 0, 0];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -579,7 +829,343 @@ const ClockFace = (() => {
     };
   }
 
+  // ---- 夜の地球（街の明かり）
+  async function drawEarthNight() {
+    const night = await tex('earth-night.jpg');
+    const day = await tex('earth-day.jpg');
+    const p = here();
+    return () => {
+      starfield(Math.round(W * H / 2200), 13, 0.8);
+      const R = Math.min(W, H) * 0.46;
+      glow(CX, CY, R * 0.98, R * 1.1, '60,110,220', 0.3);
+      sphere(CX, CY, R, p.lat, p.lng, (px, py, pz, vx, vy, vz, col) => {
+        const lat = Math.asin(pz), lon = Math.atan2(py, px);
+        const o = texAt(night, lat, lon), od = texAt(day, lat, lon), k = 0.5 + 0.5 * vz;
+        const hz = Math.pow(1 - vz, 2.6) * 0.5;
+        col[0] = Math.min(255, (night.d[o] * 1.35 + day.d[od] * 0.03) * k + 30 * hz);
+        col[1] = Math.min(255, (night.d[o + 1] * 1.25 + day.d[od + 1] * 0.04) * k + 60 * hz);
+        col[2] = Math.min(255, (night.d[o + 2] * 1.0 + day.d[od + 2] * 0.09) * k + 140 * hz);
+      });
+      info('夜の地球（街の明かり）・真ん中が現在地');
+      credit('地球の画像：NASA');
+    };
+  }
+
+  // 画像を読む（失敗したら null）。cors のときは画素を読めるようにする
+  function loadImg(src, cors) {
+    return new Promise((res) => {
+      const i = new Image();
+      if (cors) i.crossOrigin = 'anonymous';
+      i.onload = () => res(i);
+      i.onerror = () => res(null);
+      i.src = src;
+    });
+  }
+  async function getJSON(url) {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error(url + ' ' + r.status);
+    return r.json();
+  }
+  const utcHM = (t) => {   // "20261228022000"（UTC）→ 端末の時刻 "11:20"
+    const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8), +t.slice(8, 10), +t.slice(10, 12)));
+    return `${d.getHours()}:${pad(d.getMinutes())}`;
+  };
+
+  // ---- 雨雲レーダー（気象庁の高解像度降水ナウキャスト。地図は国土地理院の淡色地図を暗くして使う）
+  async function drawRadar() {
+    const N = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
+    const list = await getJSON(`${N}/targetTimes_N1.json`);
+    const times = list.filter((x) => x.basetime === x.validtime && (x.elements || []).indexOf('hrpns') >= 0).map((x) => x.basetime).sort();
+    const t = times[times.length - 2] || times[times.length - 1];   // 一番新しいものは画像がそろっていないことがある
+    if (!t) throw new Error('no time');
+    const p = here(), z = 9, n = 256 * Math.pow(2, z);
+    const wx = (p.lng + 180) / 360 * n, lr = p.lat * RAD;
+    const wy = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+    const x0 = wx - CX, y0 = wy - CY, w = W, h = H;
+    const jobs = [];
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + h) / 256); ty++) {
+      for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + w) / 256); tx++) {
+        jobs.push(Promise.all([
+          loadImg(`https://cyberjapandata.gsi.go.jp/xyz/pale/${z}/${tx}/${ty}.png`, true),
+          loadImg(`${N}/${t}/none/${t}/surf/hrpns/${z}/${tx}/${ty}.png`, false),
+        ]).then((r) => ({ x: tx * 256 - x0, y: ty * 256 - y0, b: r[0], r: r[1] })));
+      }
+    }
+    const tiles = await Promise.all(jobs);
+    // 地図を暗い色に置き換える（明るい陸は濃紺、線や文字は少し明るい青灰色に）
+    const mc = document.createElement('canvas');
+    mc.width = Math.ceil(w); mc.height = Math.ceil(h);
+    const mx = mc.getContext('2d');
+    mx.fillStyle = '#fff'; mx.fillRect(0, 0, mc.width, mc.height);
+    tiles.forEach((o) => { if (o.b) mx.drawImage(o.b, o.x, o.y, 256, 256); });
+    try {
+      const im = mx.getImageData(0, 0, mc.width, mc.height), d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = 1 - (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+        const sea = d[i + 2] > d[i] + 25 ? 1 : 0;   // 海は少し青く
+        d[i] = 10 + 120 * v; d[i + 1] = 16 + 128 * v + 6 * sea; d[i + 2] = 28 + 140 * v + 22 * sea;
+      }
+      mx.putImageData(im, 0, 0);
+    } catch (e) { /* 色を変えられないときは、そのまま暗くして使う */ mx.fillStyle = 'rgba(5,10,20,0.7)'; mx.fillRect(0, 0, mc.width, mc.height); }
+    return () => {
+      g.drawImage(mc, 0, 0, w, h);
+      tiles.forEach((o) => { if (o.r) g.drawImage(o.r, o.x, o.y, 256, 256); });
+      g.beginPath(); g.arc(CX, CY, 7, 0, 7); g.strokeStyle = 'rgba(255,90,140,0.95)'; g.lineWidth = 2.5; g.stroke();
+      info(`雨雲 ${utcHM(t)} 観測・真ん中が現在地`);
+      credit('雨雲：気象庁　地図：国土地理院', true);
+    };
+  }
+
+  // ---- ひまわりから見た地球：NASA の地球（今の昼と夜）に、ひまわりの赤外の画像（今の雲）を重ねる
+  async function drawHimawari() {
+    const S0 = 'https://www.jma.go.jp/bosai/himawari/data/satimg';
+    const list = await getJSON(`${S0}/targetTimes_fd.json`);
+    const times = list.map((x) => x.basetime).sort();
+    const t = times[times.length - 2] || times[times.length - 1];
+    if (!t) throw new Error('no time');
+    const day = await tex('earth-day.jpg'), night = await tex('earth-night.jpg');
+    // 拡大率 3 の画像（メルカトル図法）のうち、ひまわりに写る範囲（東経45度〜西経135度、北緯・南緯約80度）を並べる
+    const COLS = [5, 6, 7, 0], ROWS = [1, 2, 3, 4, 5, 6];
+    const cc = document.createElement('canvas'); cc.width = 256 * COLS.length; cc.height = 256 * ROWS.length;
+    const cx2 = cc.getContext('2d');
+    const jobs = [];
+    ROWS.forEach((y, j) => COLS.forEach((x, i) => {
+      jobs.push(loadImg(`${S0}/${t}/fd/${t}/B13/TBB/3/${x}/${y}.jpg`, true).then((im) => { if (im) cx2.drawImage(im, i * 256, j * 256); return im; }));
+    }));
+    const imgs = await Promise.all(jobs);
+    if (!imgs.some(Boolean)) throw new Error('no image');
+    const cloud = cx2.getImageData(0, 0, cc.width, cc.height).data, CW = cc.width, CH = cc.height;
+    const s = sun(Date.now());
+    const Sv = [Math.cos(s.dec) * Math.cos(s.subLon), Math.cos(s.dec) * Math.sin(s.subLon), Math.sin(s.dec)];
+    return () => {
+      starfield(Math.round(W * H / 2200), 17, 0.8);
+      const R = Math.min(W, H) * 0.46;
+      glow(CX, CY, R * 0.98, R * 1.12, '90,160,255', 0.3);
+      sphere(CX, CY, R, 0, 140.7, (px, py, pz, vx, vy, vz, col) => {
+        const lat = Math.asin(pz), lon = Math.atan2(py, px);
+        const o = texAt(day, lat, lon);
+        const cz = px * Sv[0] + py * Sv[1] + pz * Sv[2];
+        const w = smooth(-0.1, 0.06, cz), lit = 0.25 + 0.75 * clamp(cz * 1.6 + 0.2, 0, 1);
+        const on = texAt(night, lat, lon);
+        let r = day.d[o] * lit * w + night.d[on] * (1 - w) * 1.2;
+        let gg = day.d[o + 1] * lit * w + night.d[on + 1] * (1 - w) * 1.1;
+        let b = day.d[o + 2] * lit * w + night.d[on + 2] * (1 - w) * 0.95;
+        // 雲：画像の明るさ（赤外では冷たい雲ほど白い）
+        let ld = lon / RAD; if (ld < 45) ld += 360;
+        const u = Math.floor((ld - 45) / 45 * 256);
+        const yt = (1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * 8;
+        const v = Math.floor((yt - 1) * 256);
+        if (u >= 0 && u < CW && v >= 0 && v < CH) {
+          const c = smooth(95, 205, cloud[(v * CW + u) * 4]) * 0.95;
+          const cl = 60 + 190 * w * lit;   // 夜の雲はうっすら
+          r = r * (1 - c) + cl * c; gg = gg * (1 - c) + cl * c; b = b * (1 - c) + (cl + 12) * c;
+        }
+        const hz = Math.pow(1 - vz, 2.4) * 0.55 * w;
+        col[0] = Math.min(255, r * (1 - hz) + 110 * hz);
+        col[1] = Math.min(255, gg * (1 - hz) + 170 * hz);
+        col[2] = Math.min(255, b * (1 - hz) + 255 * hz);
+      });
+      info(`ひまわりから見た地球・雲は ${utcHM(t)} の様子`);
+      credit('雲：気象庁（ひまわり）　地球：NASA', true);
+    };
+  }
+
+  // ---- 今の太陽（NASA の太陽観測衛星 SDO の最新の画像、波長 171Å）
+  async function drawSun() {
+    const im = await loadImg(`https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0171.jpg?t=${Math.floor(Date.now() / 600000)}`, false);
+    if (!im) throw new Error('sun');
+    return () => {
+      starfield(Math.round(W * H / 2600), 19, 0.6);
+      const R = Math.min(W, H) * 0.4, size = R / 0.39;   // 画像の幅に対する太陽の半径は約 0.39
+      g.save();
+      g.beginPath(); g.arc(CX, CY, R * 1.15, 0, 7); g.clip();
+      g.drawImage(im, CX - size / 2, CY - size / 2, size, size);
+      g.restore();
+      const gr = g.createRadialGradient(CX, CY, R * 1.01, CX, CY, R * 1.15);   // 縁をぼかす
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = gr; g.beginPath(); g.arc(CX, CY, R * 1.16, 0, 7); g.fill();
+      info('今の太陽（NASA の衛星 SDO の最新の画像）');
+      credit('太陽の画像：NASA/SDO, AIA', true);
+    };
+  }
+
+  // ---- 今の星空（現在地から見た空。上が北、左が東。5等星まで）
+  let starData = null;
+  async function drawStars() {
+    if (!starData) starData = await getJSON('img/stars.json');
+    const now = Date.now(), p = here(), phi = p.lat * RAD;
+    const lst = gmst(now) + p.lng * RAD;
+    const altaz = (ra, dec) => {
+      const ha = lst - ra;
+      const sa = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(ha);
+      const az = Math.atan2(-Math.cos(dec) * Math.sin(ha), Math.sin(dec) * Math.cos(phi) - Math.cos(dec) * Math.sin(phi) * Math.cos(ha));
+      return [Math.asin(clamp(sa, -1, 1)), az];
+    };
+    // 太陽・月・惑星
+    const sn = sun(now), bodies = [];
+    const se = eclToEq(sn.lon, 0); bodies.push(['太陽', se.ra, se.dec, '#ffd34d', 2.4]);
+    const mp = moonPos(now), me = eclToEq(mp.lon, mp.lat); bodies.push(['月', me.ra, me.dec, '#e8e6dc', 2.2]);
+    const ep = planetPos(PLANETS[2], now);
+    const ex = ep.r * Math.cos(ep.lon), ey = ep.r * Math.sin(ep.lon);
+    [0, 1, 3, 4, 5].forEach((i) => {
+      const q = planetPos(PLANETS[i], now);
+      const e = eclToEq(Math.atan2(q.r * Math.sin(q.lon) - ey, q.r * Math.cos(q.lon) - ex), 0);
+      bodies.push([PLANETS[i][0], e.ra, e.dec, PLANETS[i][12], 1.3]);
+    });
+    const sunUp = sunAlt(now, p.lat, p.lng);
+    return () => {
+      const u = Math.min(W, H) / 800, R = Math.min(W, H) / 2 - Math.max(20, 26 * u);   // 外側に方角の文字が入るように
+      const proj = (alt, az) => { const r = R * (1 - alt / (Math.PI / 2)); return [CX - r * Math.sin(az), CY - r * Math.cos(az)]; };
+      // 空（太陽が出ているときは少し明るい紺）
+      const day = smooth(-12, 0, sunUp);
+      const gr = g.createRadialGradient(CX, CY, 0, CX, CY, R);
+      gr.addColorStop(0, `rgb(${Math.round(4 + 20 * day)},${Math.round(8 + 34 * day)},${Math.round(24 + 60 * day)})`);
+      gr.addColorStop(1, `rgb(${Math.round(10 + 40 * day)},${Math.round(18 + 50 * day)},${Math.round(42 + 70 * day)})`);
+      g.fillStyle = gr; g.beginPath(); g.arc(CX, CY, R, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(140,170,220,0.35)'; g.lineWidth = 1; g.stroke();
+      g.save(); g.beginPath(); g.arc(CX, CY, R, 0, 7); g.clip();
+      // 星座の線
+      g.strokeStyle = 'rgba(110,160,255,0.32)'; g.lineWidth = Math.max(0.8, u);
+      starData.l.forEach((ln) => {
+        g.beginPath(); let pen = false;
+        ln.forEach((c) => {
+          const a = altaz(c[0] * RAD, c[1] * RAD);
+          if (a[0] < -0.05) { pen = false; return; }
+          const q = proj(a[0], a[1]);
+          if (pen) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]);
+          pen = true;
+        });
+        g.stroke();
+      });
+      // 星（明るさで大きさ、色指数で色を変える）
+      starData.s.forEach((st) => {
+        const a = altaz(st[0] * RAD, st[1] * RAD);
+        if (a[0] < 0) return;
+        const q = proj(a[0], a[1]), mag = st[2] / 10, bv = st[3] / 10;
+        const size = Math.max(0.6, (5.4 - mag) * 0.75) * u * 1.3;
+        const c = bv < 0 ? [175, 200, 255] : bv < 0.5 ? [225, 232, 255] : bv < 1.0 ? [255, 244, 225] : [255, 205, 160];
+        const al = clamp(0.35 + (5 - mag) * 0.18, 0.35, 1);
+        if (mag < 1.5) glow(q[0], q[1], 0, size * 3, c.join(','), 0.25);
+        g.fillStyle = `rgba(${c},${f2(al)})`;
+        g.beginPath(); g.arc(q[0], q[1], size / 2 + 0.3, 0, 7); g.fill();
+      });
+      // 太陽・月・惑星
+      g.font = `${Math.max(11, Math.round(13 * u))}px system-ui, -apple-system, sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      const placed = [], lh = Math.max(11, 13 * u);
+      const DIRS = [['北', 0], ['東', 90], ['南', 180], ['西', 270]].map((d) => { const q = proj(-0.07, d[1] * RAD); return [d[0], q[0], q[1]]; });
+      DIRS.forEach((d) => placed.push([d[1], d[2] - lh / 2, lh * 1.2]));   // 方角の文字とも重ねない
+      bodies.forEach((b) => {
+        const a = altaz(b[1], b[2]);
+        if (a[0] < 0) return;
+        const q = proj(a[0], a[1]), s = b[4] * 3 * u;
+        glow(q[0], q[1], 0, s * 3.5, b[0] === '太陽' ? '255,210,80' : '255,255,255', b[0] === '太陽' ? 0.6 : 0.18);
+        g.beginPath(); g.arc(q[0], q[1], s, 0, 7); g.fillStyle = b[3]; g.fill();
+        // 名前が重なるときは、上・右・左の順にずらす
+        const w = g.measureText(b[0]).width;
+        const cand = [[q[0], q[1] + s + 3 * u], [q[0], q[1] - s - 3 * u - lh], [q[0] + s + 4 * u + w / 2, q[1] - lh / 2], [q[0] - s - 4 * u - w / 2, q[1] - lh / 2]];
+        const hit = (c) => placed.some((p) => Math.abs(p[0] - c[0]) < (p[2] + w) / 2 + 2 && Math.abs(p[1] - c[1]) < lh);
+        const c = cand.filter((x) => !hit(x))[0] || cand[0];
+        placed.push([c[0], c[1], w]);
+        g.fillStyle = 'rgba(255,236,190,0.9)'; g.fillText(b[0], c[0], c[1]);
+      });
+      g.restore();
+      // 方角
+      g.fillStyle = 'rgba(200,215,240,0.8)'; g.font = `${Math.max(12, Math.round(15 * u))}px system-ui, -apple-system, sans-serif`;
+      g.textBaseline = 'middle';
+      DIRS.forEach((d) => g.fillText(d[0], d[1], d[2]));
+      info(sunUp > -6 ? '今の星空（明るいので実際には見えにくい時間です）' : '今の星空（現在地から見た空。上が北・左が東）');
+      credit('');
+    };
+  }
+
+  // ---- オーロラ（日ごとに形が変わる）
+  function drawAurora() {
+    const dt = new Date(), seed = dt.getFullYear() * 10000 + (dt.getMonth() + 1) * 100 + dt.getDate() + 500;
+    const r = rng(seed), n1 = noise2(seed), n2 = noise2(seed + 1), n3 = noise2(seed + 2), ph = r() * 10;
+    return () => {
+      lowRes((x, y, col) => {
+        let R0 = 2 + 6 * (y + 0.5), G0 = 6 + 10 * (y + 0.5), B0 = 18 + 22 * (y + 0.5);
+        for (let k = 0; k < 2; k++) {   // 2本のカーテン
+          const yc = -0.05 - k * 0.22 + 0.12 * Math.sin(x * (1.6 + k * 0.7) + ph + k * 2) + 0.12 * (fbm(n1, x * 1.3 + k * 5, k * 3, 3) - 0.5);
+          const ray = Math.pow(fbm(k ? n3 : n2, x * (14 + k * 6) + 3 * fbm(n1, x * 2, y * 0.5 + k, 2), 0.4 + k, 4), 2.2) * 2.2;
+          const below = y - yc;   // 下の端はくっきり、上はゆるやかに消える
+          const a = below > 0 ? Math.exp(-below * below * 900) : Math.exp(below * (3.2 - k * 0.8));
+          const it = clamp(ray * a * (0.9 - k * 0.25), 0, 1.4);
+          const up = clamp(-below / 0.35, 0, 1);   // 上ほど紫に
+          R0 += it * (40 + 170 * up); G0 += it * (240 - 170 * up); B0 += it * (120 + 90 * up);
+        }
+        col[0] = clamp(R0, 0, 255); col[1] = clamp(G0, 0, 255); col[2] = clamp(B0, 0, 255);
+      });
+      starfield(Math.round(W * H / 1400), seed, 0.7, 1.8);
+      const rr = noise2(seed + 3);   // 山の影
+      g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W; x += 4) {
+        const v = fbm(rr, x / W * 4, 0.5, 4);
+        g.lineTo(x, H * (0.86 - 0.12 * v) - H * 0.04 * Math.sin(x / W * 3 + ph));
+      }
+      g.lineTo(W, H); g.closePath(); g.fillStyle = '#020409'; g.fill();
+      info(''); credit('');
+    };
+  }
+
+  // ---- 木の板
+  function drawWood() {
+    const n1 = noise2(301), n2 = noise2(302), n3 = noise2(303);
+    return () => {
+      lowRes((x, y, col) => {
+        const board = Math.floor((y + 2) / 0.42);   // 板の継ぎ目（横）
+        const by = (y + 2) - board * 0.42, off = board * 7.3;
+        const t = y * 26 + fbm(n1, x * 0.9 + off, y * 2.5 + off, 4) * 9;
+        const ringv = 0.5 + 0.5 * Math.sin(t * Math.PI);
+        const fiber = fbm(n2, x * 1.5 + off, y * 60, 3);
+        const knot = fbm(n3, x * 3 + off, y * 3, 3);
+        const k = 0.62 + 0.22 * ringv + 0.22 * (fiber - 0.5) + 0.12 * (knot - 0.5);
+        const seam = by < 0.006 || by > 0.414 ? 0.45 : 1;
+        col[0] = clamp(150 * k * seam, 0, 255); col[1] = clamp(98 * k * seam, 0, 255); col[2] = clamp(56 * k * seam, 0, 255);
+      }, 2);
+      const v = g.createRadialGradient(CX, CY, Math.min(W, H) * 0.3, CX, CY, Math.max(W, H) * 0.75);
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.45)');
+      g.fillStyle = v; g.fillRect(0, 0, W, H);
+      info(''); credit('');
+    };
+  }
+
+  // ---- 好きな色
+  function drawColor() {
+    return () => {
+      g.fillStyle = settings.cfColor || '#20324d'; g.fillRect(0, 0, W, H);
+      const v = g.createRadialGradient(CX, CY, Math.min(W, H) * 0.2, CX, CY, Math.max(W, H) * 0.8);
+      v.addColorStop(0, 'rgba(255,255,255,0.06)'); v.addColorStop(1, 'rgba(0,0,0,0.35)');
+      g.fillStyle = v; g.fillRect(0, 0, W, H);
+      info(''); credit('');
+    };
+  }
+
+  // ---- 好きな写真（この端末の中にだけ保存）
+  const PHOTO_KEY = 'amagumo.photo';
+  async function drawPhoto() {
+    let src = null;
+    try { src = localStorage.getItem(PHOTO_KEY); } catch (e) { /* 読めない */ }
+    const im = src ? await loadImg(src, false) : null;
+    return () => {
+      if (!im) { info('設定の「写真を選ぶ」で写真を選んでください', true); credit(''); return; }
+      const s = Math.max(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
+      g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+      info(''); credit('');
+    };
+  }
+
   const BG = {
+    radar: { make: drawRadar, every: 5, home: true },
+    himawari: { make: drawHimawari, every: 10 },
+    sun: { make: drawSun, every: 15 },
+    stars: { make: drawStars, every: 2, home: true },
+    aurora: { make: drawAurora, every: 0, daily: true },
+    earthnight: { make: drawEarthNight, every: 0, home: true },
+    wood: { make: drawWood, every: 0 },
+    color: { make: drawColor, every: 0 },
+    photo: { make: drawPhoto, every: 0 },
     fullmoon: { make: () => drawMoon(true), every: 0 },
     moon: { make: () => drawMoon(false), every: 30 },
     planets: { make: drawPlanets, every: 60 },
@@ -591,8 +1177,14 @@ const ClockFace = (() => {
     sky: { make: drawSky, every: 1, home: true },
   };
 
-  const info = (s) => { $('bc-info').textContent = s; };
-  const credit = (s) => { $('bc-credit').textContent = s; };
+  // 説明（左下）と出典（右下）。「背景の説明」を外すと出さない。ただし出典の表示が必要な画像（must）と、操作の案内（force）は出す
+  let infoText = '', infoForce = false, creditText = '', creditMust = false;
+  function showInfo() {
+    $('bc-info').textContent = settings.cfInfo || infoForce ? infoText : '';
+    $('bc-credit').textContent = settings.cfInfo || creditMust ? creditText : '';
+  }
+  const info = (s, force) => { infoText = s; infoForce = !!force; showInfo(); };
+  const credit = (s, must) => { creditText = s; creditMust = !!must; showInfo(); };
 
   let bgToken = 0, bgAt = 0, bgKey = '';
   async function render() {
@@ -608,7 +1200,13 @@ const ClockFace = (() => {
     cv.style.opacity = settings.cfBright;
     if (!def) { g.clearRect(0, 0, W, H); info(''); credit(''); return; }
     let draw;
-    try { draw = await def.make(); } catch (e) { info('背景の画像を読み込めませんでした'); return; }
+    try { draw = await def.make(); } catch (e) {
+      if (token !== bgToken) return;
+      info('背景の画像を読み込めませんでした（少したってから読み直します）', true); credit('');
+      if (def.every) bgAt = Date.now() - (def.every - 2) * 60000;   // 2分後に読み直す
+      else setTimeout(() => { if (token === bgToken) render(); }, 120000);
+      return;
+    }
     if (token !== bgToken) return;   // 読み込み中に別の背景が選ばれた
     g.clearRect(0, 0, W, H);
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
@@ -627,20 +1225,53 @@ const ClockFace = (() => {
   }
 
   // ================================================================ 設定
+  function syncRows() {
+    const st = validStyle(settings.cfStyle);
+    $('row-cfdigital').classList.toggle('hidden', !!TEXTUAL[st]);
+    $('lbl-cfsec').textContent = HTML[st] || st === 'ring' ? '秒' : '秒針';
+    $('row-cfsec').classList.toggle('hidden', st === 'eto');
+    $('row-cfcolor').classList.toggle('hidden', settings.cfBg !== 'color');
+    $('row-cfphoto').classList.toggle('hidden', settings.cfBg !== 'photo');
+  }
   function sync() {
-    $('opt-cfstyle').value = settings.cfStyle;
+    $('opt-cfstyle').value = validStyle(settings.cfStyle);
     $('opt-cfbg').value = settings.cfBg;
     $('opt-cfbright').value = settings.cfBright;
     $('opt-cfdate').checked = settings.cfDate;
     $('opt-cfdigital').checked = settings.cfDigital;
     $('opt-cfsec').checked = settings.cfSec;
-    $('row-cfdigital').classList.toggle('hidden', settings.cfStyle === 'digital');
-    $('lbl-cfsec').textContent = settings.cfStyle === 'digital' ? '秒' : '秒針';
+    $('opt-cfinfo').checked = settings.cfInfo;
+    $('opt-cfcolor').value = settings.cfColor;
+    syncRows();
   }
   $('btn-settings').addEventListener('click', sync);
   const on = (id, ev, fn) => $(id).addEventListener(ev, (e) => { fn(e.target); saveSettings(); });
   on('opt-cfstyle', 'change', (t) => { settings.cfStyle = t.value; if (CLOCK_ONLY) { build(); render(); } sync(); });
-  on('opt-cfbg', 'change', (t) => { settings.cfBg = t.value; if (CLOCK_ONLY) render(); });
+  on('opt-cfbg', 'change', (t) => { settings.cfBg = t.value; syncRows(); if (CLOCK_ONLY) render(); });
+  on('opt-cfinfo', 'change', (t) => { settings.cfInfo = t.checked; showInfo(); });
+  on('opt-cfcolor', 'input', (t) => { settings.cfColor = t.value; if (CLOCK_ONLY && settings.cfBg === 'color') render(); });
+  // 写真：長い辺を 1600px に縮め、JPEG にしてこの端末に保存する
+  $('opt-cfphoto').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const note = $('cfphoto-note');
+    note.textContent = '読み込んでいます…';
+    const url = URL.createObjectURL(f);
+    loadImg(url, false).then((im) => {
+      URL.revokeObjectURL(url);
+      if (!im) { note.textContent = 'この写真は読み込めませんでした'; return; }
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      let q = 0.85, data = c.toDataURL('image/jpeg', q);
+      while (data.length > 1800000 && q > 0.4) { q -= 0.15; data = c.toDataURL('image/jpeg', q); }
+      try { localStorage.setItem(PHOTO_KEY, data); } catch (err) { note.textContent = '写真が大きすぎて保存できませんでした'; return; }
+      note.textContent = '保存しました（この端末の中にだけ保存します）';
+      e.target.value = '';
+      if (CLOCK_ONLY && settings.cfBg === 'photo') render();
+    });
+  });
   on('opt-cfbright', 'input', (t) => { settings.cfBright = parseFloat(t.value); cv.style.opacity = settings.cfBright; });
   on('opt-cfdate', 'change', (t) => { settings.cfDate = t.checked; if (CLOCK_ONLY) { build(); render(); } });
   on('opt-cfdigital', 'change', (t) => { settings.cfDigital = t.checked; if (CLOCK_ONLY) { build(); render(); } });
@@ -653,7 +1284,7 @@ const ClockFace = (() => {
     render();
     setInterval(check, 15 * 1000);
     let rt = null;
-    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { resize(); render(); }, 300); });
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { resize(); fit(); render(); }, 300); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
 

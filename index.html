@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="icon" href="icon-180.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-  <link rel="stylesheet" href="style.css?v=20261228-111832">
+  <link rel="stylesheet" href="style.css?v=20261228-114448">
 </head>
 <body>
   <div id="map"></div>
@@ -115,7 +115,7 @@
         <button id="btn-close" class="iconbtn small" aria-label="閉じる">✕</button>
       </div>
 
-      <label class="row"><span>画面<br><span class="note">「時計だけ」は天気・気温・雨雲の情報を取りに行かず、時計だけを表示します</span></span>
+      <label class="row"><span>画面<br><span class="note">「時計だけ」は天気・気温・雨雲の情報を取りに行かず、時計だけを表示します（背景に「今の様子」を選んだときは、その画像だけ取りに行きます）</span></span>
         <select id="opt-mode">
           <option value="radar">雨雲レーダーと天気</option>
           <option value="clock">時計だけ</option>
@@ -126,41 +126,72 @@
       <h3 class="sg only-clock">時計</h3>
       <label class="row only-clock"><span>時計の種類</span>
         <select id="opt-cfstyle">
-          <option value="standard">いつもの時計</option>
-          <option value="real">リアルな時計</option>
-          <option value="minimal">シンプル</option>
-          <option value="roman">ローマ数字</option>
-          <option value="neon">ネオン</option>
-          <option value="digital">デジタル（数字だけ）</option>
+          <optgroup label="針の時計">
+            <option value="standard">いつもの時計</option>
+            <option value="real">リアルな時計</option>
+            <option value="station">駅の時計</option>
+            <option value="gold">金と黒の時計</option>
+            <option value="roman">ローマ数字</option>
+            <option value="kids">カラフル（分の数字つき）</option>
+            <option value="minimal">シンプル</option>
+            <option value="neon">ネオン</option>
+          </optgroup>
+          <optgroup label="変わった時計">
+            <option value="ring">リング（輪が伸びる）</option>
+            <option value="h24">24時間（昼と夜が分かる）</option>
+            <option value="eto">十二支の時計（昔の時刻）</option>
+          </optgroup>
+          <optgroup label="数字の時計">
+            <option value="digital">デジタル</option>
+            <option value="seg7">LED（7セグメント）</option>
+            <option value="flip">めくり式</option>
+            <option value="nixie">ニキシー管</option>
+            <option value="words">ことばの時計（午前十時二十分）</option>
+          </optgroup>
         </select>
       </label>
       <label class="row only-clock"><span>日付</span><input type="checkbox" id="opt-cfdate"></label>
       <label class="row only-clock" id="row-cfdigital"><span>デジタルの時刻<br><span class="note">時計の下に「10:30」のように出します</span></span><input type="checkbox" id="opt-cfdigital"></label>
-      <label class="row only-clock"><span id="lbl-cfsec">秒針</span><input type="checkbox" id="opt-cfsec"></label>
+      <label class="row only-clock" id="row-cfsec"><span id="lbl-cfsec">秒針</span><input type="checkbox" id="opt-cfsec"></label>
 
       <h3 class="sg only-clock">背景</h3>
       <label class="row only-clock"><span>背景</span>
         <select id="opt-cfbg">
           <option value="none">何も表示しない</option>
+          <optgroup label="今の様子（通信します）">
+            <option value="radar">雨雲レーダー</option>
+            <option value="himawari">ひまわりから見た地球（今の雲）</option>
+            <option value="sun">今の太陽（NASA の観測衛星）</option>
+          </optgroup>
           <optgroup label="月">
             <option value="fullmoon">満月（いつも満月）</option>
             <option value="moon">今の月（本当の月齢）</option>
           </optgroup>
           <optgroup label="宇宙">
+            <option value="stars">今の星空（星座の線つき）</option>
             <option value="planets">太陽系の惑星（本当の位置）</option>
             <option value="nebula">星雲（毎日変わる）</option>
             <option value="milkyway">天の川</option>
+            <option value="aurora">オーロラ</option>
           </optgroup>
           <optgroup label="地球（真ん中が現在地）">
             <option value="earthday">地球（いつも昼）</option>
             <option value="earth">地球（今の昼と夜）</option>
+            <option value="earthnight">夜の地球（街の明かり）</option>
             <option value="digitalearth">デジタルな地球</option>
           </optgroup>
-          <optgroup label="空">
+          <optgroup label="空と色">
             <option value="sky">今の空の色（朝焼け・夕焼け・星空）</option>
+            <option value="wood">木の板</option>
+            <option value="color">好きな色</option>
+            <option value="photo">好きな写真</option>
           </optgroup>
         </select>
       </label>
+      <label class="row only-clock hidden" id="row-cfcolor"><span>背景の色</span><input type="color" id="opt-cfcolor"></label>
+      <div class="row only-clock hidden" id="row-cfphoto"><span>写真<br><span class="note" id="cfphoto-note">この端末の中にだけ保存します</span></span>
+        <label class="btn" for="opt-cfphoto">写真を選ぶ</label><input type="file" id="opt-cfphoto" accept="image/*" hidden></div>
+      <label class="row only-clock"><span>背景の説明<br><span class="note">左下の「今の空（昼…）」などの説明と、画像の出典</span></span><input type="checkbox" id="opt-cfinfo"></label>
       <label class="row only-clock"><span>背景の明るさ<br><span class="note">左ほど暗い</span></span><input type="range" id="opt-cfbright" min="0.2" max="1" step="0.05"></label>
 
       <h3 class="sg only-clock">地震</h3>
@@ -248,7 +279,7 @@
       <h3 class="sg">場所</h3>
       <div class="group">
         <div id="home-info" class="note"></div>
-        <div class="note only-clock">地球・空の色の背景で使います。</div>
+        <div class="note only-clock">背景の雨雲・地球・星空・空の色と、24時間・十二支の時計の日の出・日の入りで使います。</div>
         <div class="btns">
           <button id="btn-locate" class="btn">現在地を取得し直す</button>
           <button id="btn-center" class="btn only-radar">地図の中心を基準にする</button>
@@ -275,12 +306,12 @@
   <div id="dim"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="app.js?v=20261228-111832"></script>
-  <script src="wx-split.js?v=20261228-111832"></script>
-  <script src="weather.js?v=20261228-111832"></script>
-  <script src="calm.js?v=20261228-111832"></script>
-  <script src="quake-areas.js?v=20261228-111832"></script>
-  <script src="quake.js?v=20261228-111832"></script>
-  <script src="clockface.js?v=20261228-111832"></script>
+  <script src="app.js?v=20261228-114448"></script>
+  <script src="wx-split.js?v=20261228-114448"></script>
+  <script src="weather.js?v=20261228-114448"></script>
+  <script src="calm.js?v=20261228-114448"></script>
+  <script src="quake-areas.js?v=20261228-114448"></script>
+  <script src="quake.js?v=20261228-114448"></script>
+  <script src="clockface.js?v=20261228-114448"></script>
 </body>
 </html>

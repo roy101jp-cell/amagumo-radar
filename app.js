@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261228-111832';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261228-114448';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -62,7 +62,7 @@ const store = {
 // cfStyle / cfBg / cfBright / cfDate / cfDigital / cfSec：時計だけの画面の時計の種類・背景・背景の明るさ・日付・デジタルの時刻・秒針（clockface.js）
 const settings = Object.assign({ mode: 'radar', animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
   wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto', clockQuake: 0,
-  cfStyle: 'standard', cfBg: 'none', cfBright: 0.8, cfDate: true, cfDigital: true, cfSec: true }, store.get('settings', {}));
+  cfStyle: 'standard', cfBg: 'none', cfBright: 0.8, cfDate: true, cfDigital: true, cfSec: true, cfInfo: true, cfColor: '#20324d' }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);

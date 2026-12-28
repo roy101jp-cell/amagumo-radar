@@ -680,8 +680,8 @@ body.clock-only .bigclock {
   padding: calc(var(--sat) + var(--gap)) calc(var(--sar) + var(--gap)) calc(var(--sab) + var(--gap)) calc(var(--sal) + var(--gap));
 }
 /* 時計は画面の短い辺の7割ほど。下に文字を出さないときは少し大きくする */
-.bc-clock svg { display: block; width: 72vmin; height: 72vmin; overflow: visible; }
-.bigclock.no-text .bc-clock svg { width: 84vmin; height: 84vmin; }
+.bc-clock > svg { display: block; width: 72vmin; height: 72vmin; overflow: visible; }
+.bigclock.no-text .bc-clock > svg { width: 84vmin; height: 84vmin; }
 .bc-text { margin-top: 3.2vmin; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bc-text:empty, .bigclock.no-text .bc-text { display: none; }
 .bc-date { font-size: 5.2vmin; font-weight: 700; }
@@ -736,4 +736,63 @@ body.clock-only #btn-settings { opacity: 0.45; }
 /* デジタル（数字だけ） */
 .k-dig { font-size: 25vmin; font-weight: 200; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .k-dig .k-ss { font-size: 0.36em; font-weight: 300; margin-left: 0.08em; color: rgba(243, 246, 251, 0.7); }
-.bigclock.cf-is-digital .bc-text { margin-top: 2vmin; }
+.bigclock.cf-is-digital .bc-text, .bigclock.cf-is-html .bc-text { margin-top: 2vmin; }
+
+/* カラフル */
+.k-kmin { font-size: 7.5px; fill: #8a8f98; text-anchor: middle; dominant-baseline: central; font-weight: 600; }
+.k-knum { font-size: 13px; fill: #fff; text-anchor: middle; dominant-baseline: central; font-weight: 800; }
+/* リング */
+.k-rt { font-size: 30px; font-weight: 300; fill: #f3f6fb; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.k-rsec { font-size: 12px; fill: #b6f05a; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.cf-ring circle { -webkit-transition: stroke-dashoffset 0.3s; transition: stroke-dashoffset 0.3s; }
+/* 24時間 */
+.k-24n { font-size: 8.5px; fill: rgba(255, 255, 255, 0.7); text-anchor: middle; dominant-baseline: central; }
+.k-24n.big { font-size: 13px; font-weight: 700; fill: #fff; }
+.k-24t { font-size: 6.5px; fill: rgba(255, 255, 255, 0.85); text-anchor: middle; paint-order: stroke; stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.5px; }
+/* 十二支 */
+.k-eto { font-size: 19px; fill: #2b2118; text-anchor: middle; dominant-baseline: central; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-weight: 600; }
+.k-etok { font-size: 7px; fill: #7a6446; text-anchor: middle; dominant-baseline: central; }
+.k-etonow { font-size: 12px; fill: #2b2118; text-anchor: middle; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-weight: 600; }
+.k-etobell { font-size: 7.5px; fill: #6b5236; text-anchor: middle; }
+
+/* LED（7セグメント） */
+.k-seg svg { display: block; overflow: visible; }
+.k-seg polygon, .k-seg circle { fill: rgba(255, 70, 50, 0.08); }
+.k-seg .on { fill: #ff4632; }
+.k-seg { -webkit-filter: drop-shadow(0 0 0.05em rgba(255, 60, 40, 0.75)); filter: drop-shadow(0 0 0.05em rgba(255, 60, 40, 0.75)); }
+.bigclock.no-sec .k-seg { -webkit-filter: drop-shadow(0 0 0.05em rgba(255, 60, 40, 0.75)); }
+/* めくり式 */
+.k-flip { display: flex; align-items: flex-end; line-height: 1; }
+.k-flip .fc {
+  position: relative; width: 1.26em; height: 1.36em; margin: 0 0.05em; border-radius: 0.09em;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: linear-gradient(#34373e 0%, #26282d 49.6%, #15161a 50.4%, #202226 100%);
+  box-shadow: 0 0.04em 0.1em rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f2f1ec; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+.k-flip .fc span { font-size: 1.02em; }
+.k-flip .fc::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(0, 0, 0, 0.65); }
+.k-flip .fs { font-size: 0.45em; margin-left: 0.25em; }
+.k-flip .fc.chg span { -webkit-animation: k-flip 0.35s ease-out; animation: k-flip 0.35s ease-out; }
+@-webkit-keyframes k-flip { from { -webkit-transform: scaleY(0.1); opacity: 0.2; } to { -webkit-transform: scaleY(1); opacity: 1; } }
+@keyframes k-flip { from { transform: scaleY(0.1); opacity: 0.2; } to { transform: scaleY(1); opacity: 1; } }
+/* ニキシー管 */
+.k-nixie { display: flex; align-items: flex-end; line-height: 1; margin-bottom: 0.2em; }
+.k-nixie .nx {
+  position: relative; width: 0.74em; height: 1.4em; margin: 0 0.03em; border-radius: 0.36em 0.36em 0.1em 0.1em;
+  display: flex; align-items: center; justify-content: center;
+  background: repeating-linear-gradient(90deg, rgba(255, 200, 150, 0.05) 0, rgba(255, 200, 150, 0.05) 1px, rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 5px),
+    radial-gradient(ellipse at 50% 40%, rgba(255, 120, 40, 0.16), rgba(12, 8, 6, 0.92) 72%);
+  border: 1px solid rgba(255, 210, 170, 0.22); box-shadow: inset 0 0 0.12em rgba(255, 150, 80, 0.2), 0 0.05em 0.1em rgba(0, 0, 0, 0.7);
+}
+.k-nixie .nx::after { content: ''; position: absolute; left: -0.04em; right: -0.04em; bottom: -0.16em; height: 0.16em; border-radius: 0.03em; background: linear-gradient(#3a3a3e, #121214); }
+.k-nixie b {
+  font-weight: 300; font-size: 1.04em; color: #ffc27a; font-family: "Helvetica Neue", Arial, sans-serif;
+  text-shadow: 0 0 0.03em #fff4d6, 0 0 0.1em #ff9a3c, 0 0 0.25em #ff6a00, 0 0 0.5em rgba(255, 90, 0, 0.6);
+}
+.k-nixie .nc { display: flex; flex-direction: column; justify-content: center; width: 0.3em; height: 1.4em; }
+.k-nixie .nc i { display: block; width: 0.1em; height: 0.1em; margin: 0.12em auto; border-radius: 50%; background: #ffb066; box-shadow: 0 0 0.08em #ff8a2a, 0 0 0.2em #ff6a00; }
+/* ことばの時計 */
+.k-words { text-align: center; line-height: 1.12; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-weight: 600; white-space: nowrap; }
+.k-words .w1 { font-size: 0.36em; letter-spacing: 0.3em; color: rgba(243, 246, 251, 0.75); margin-bottom: 0.1em; }
+.k-words .w4 { font-size: 0.3em; letter-spacing: 0.15em; color: rgba(243, 246, 251, 0.6); margin-top: 0.15em; }
