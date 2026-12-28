@@ -663,37 +663,54 @@ const ClockFace = (() => {
   }
 
   // ---- 太陽系の惑星（本当の位置。距離は縮めて描く）
+  // 北黄極（地球の公転面の真上・北側）から見下ろした図で、画面の右が春分点の方向。惑星は左回り（反時計回り）に進む。
+  // 一番外の海王星の軌道を画面の長い辺の端に合わせるので、画面の外や時計の下に隠れる惑星もある
   function drawPlanets() {
     const now = Date.now();
     const pos = PLANETS.map((p) => planetPos(p, now));
     return () => {
       starfield(Math.round(W * H / 1800), 23, 0.7);
-      const cx = CX, cy = CY, Rmax = Math.min(W, H) * 0.47, u = Math.min(W, H) / 100;
-      const sc = (r) => Rmax * (0.1 + 0.9 * Math.sqrt(r / 30.1));   // 遠い惑星ほど縮める
-      glow(cx, cy, 0, u * 9, '255,200,90', 0.5);
-      g.beginPath(); g.arc(cx, cy, u * 2.4, 0, 7); g.fillStyle = '#ffd36b'; g.fill();
-      g.font = `${Math.max(10, Math.round(u * 1.9))}px system-ui, -apple-system, sans-serif`;
-      g.textAlign = 'center'; g.textBaseline = 'top';
+      const cx = CX, cy = CY, u = Math.min(W, H) / 100;
+      const Rmax = Math.max(cx, W - cx, cy, H - cy) - 2.4 * u;   // 海王星の軌道が画面の端に来るように
+      const sc = (r) => Rmax * (0.12 + 0.88 * Math.sqrt(r / 30.1));   // 遠い惑星ほど縮める
+      glow(cx, cy, 0, u * 16, '255,190,80', 0.55);
+      const sg = g.createRadialGradient(cx - u, cy - u, u * 0.5, cx, cy, u * 5);
+      sg.addColorStop(0, '#fffbe6'); sg.addColorStop(0.5, '#ffd36b'); sg.addColorStop(1, '#ff9d2e');
+      g.beginPath(); g.arc(cx, cy, u * 5, 0, 7); g.fillStyle = sg; g.fill();
       PLANETS.forEach((p, i) => {
         g.beginPath(); g.arc(cx, cy, sc(pos[i].a), 0, 7);
         g.strokeStyle = 'rgba(160,180,220,0.22)'; g.lineWidth = 1; g.stroke();
       });
       PLANETS.forEach((p, i) => {
         const r = sc(pos[i].r), a = pos[i].lon;
-        const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a), s = p[13] * u;
-        glow(x, y, s * 0.6, s * 2.6, '255,255,255', 0.12);
-        if (p[0] === '土星') {   // 輪
-          g.save(); g.translate(x, y); g.scale(1, 0.38);
-          g.beginPath(); g.arc(0, 0, s * 2.1, 0, 7); g.strokeStyle = 'rgba(230,205,140,0.8)'; g.lineWidth = s * 0.45; g.stroke();
+        const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a), s = p[13] * u * 2.3;
+        glow(x, y, s * 0.9, s * 1.9, '255,255,255', 0.06);
+        const ring = p[0] === '土星';
+        if (ring) {   // 輪（奥側）
+          g.save(); g.translate(x, y); g.rotate(-0.35); g.scale(1, 0.34);
+          g.beginPath(); g.arc(0, 0, s * 2.05, Math.PI, 2 * Math.PI); g.strokeStyle = 'rgba(230,205,140,0.75)'; g.lineWidth = s * 0.55; g.stroke();
           g.restore();
         }
-        const gr = g.createRadialGradient(x - s * 0.35, y - s * 0.35, s * 0.1, x, y, s);
-        gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, p[12]); gr.addColorStop(1, 'rgba(0,0,0,0.85)');
-        g.beginPath(); g.arc(x, y, s, 0, 7); g.fillStyle = gr; g.fill();
-        g.fillStyle = 'rgba(235,240,250,0.85)';
-        g.fillText(p[0], x, y + s + u * 0.6);
+        g.save(); g.beginPath(); g.arc(x, y, s, 0, 7); g.clip();
+        g.fillStyle = p[12]; g.fillRect(x - s, y - s, 2 * s, 2 * s);
+        if (p[0] === '木星') {   // しま模様
+          g.fillStyle = 'rgba(150,95,55,0.4)';
+          [-0.45, -0.15, 0.2, 0.5].forEach((k, j) => g.fillRect(x - s, y + k * s, 2 * s, s * (j % 2 ? 0.12 : 0.18)));
+        }
+        // 太陽の側を明るく、反対側を暗くする
+        const lx = -Math.cos(a), ly = Math.sin(a);
+        const gr = g.createRadialGradient(x + lx * s * 0.5, y + ly * s * 0.5, 0, x + lx * s * 0.5, y + ly * s * 0.5, s * 1.7);
+        gr.addColorStop(0, 'rgba(255,255,255,0.32)'); gr.addColorStop(0.35, 'rgba(255,255,255,0)');
+        gr.addColorStop(0.7, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0.85)');
+        g.fillStyle = gr; g.fillRect(x - s, y - s, 2 * s, 2 * s);
+        g.restore();
+        if (ring) {   // 輪（手前側）
+          g.save(); g.translate(x, y); g.rotate(-0.35); g.scale(1, 0.34);
+          g.beginPath(); g.arc(0, 0, s * 2.05, 0, Math.PI); g.strokeStyle = 'rgba(235,212,150,0.85)'; g.lineWidth = s * 0.55; g.stroke();
+          g.restore();
+        }
       });
-      info('太陽系を北から見た図（距離は縮めています）');
+      info('太陽系を北から見た図（今の位置。距離は縮めています）');
       credit('');
     };
   }
