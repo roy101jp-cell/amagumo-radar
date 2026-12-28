@@ -484,4 +484,4 @@ const Weather = (() => {
     iconUrl: (n) => `${BOSAI}/forecast/img/${n}.svg`,
   };
 })();
-Weather.start();
+if (!CLOCK_ONLY) Weather.start();

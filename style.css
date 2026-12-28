@@ -229,13 +229,13 @@ body.ui-info-mini:not(.quake-mode) #info .rain-outlook { font-size: 12px; margin
 .epi path { fill: none; stroke: #ff1a2e; stroke-width: 6; stroke-linecap: round; paint-order: stroke; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff); }
 
 /* iPhone・iPad の標準の選択欄は背景が白くなり文字が読めないので、見た目を自前で描く */
-#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize {
+#opt-quake, #opt-warn, #opt-calm, #opt-calmbg, #opt-calmsize, #opt-mode {
   -webkit-appearance: none; appearance: none;
   font: inherit; font-size: 16px; padding: 7px 30px 7px 10px; border-radius: 8px; color: var(--text);
   background: rgba(255,255,255,0.10) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f3f6fb' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center;
   border: 1px solid var(--line);
 }
-#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option { color: #000; }
+#opt-quake option, #opt-warn option, #opt-calm option, #opt-calmbg option, #opt-calmsize option, #opt-mode option { color: #000; }
 
 /* ---------- 警報・注意報（右上の下に縦に並べる） ---------- */
 .warn {
@@ -656,3 +656,23 @@ body:not(.calm-mode) .sat-time, body.quake-mode .sat-time { display: none; }
   .modebtn { padding: 8px 12px 8px 9px; }
 }
 body.quake-mode #btn-mode { display: none; }
+
+/* ---------- 時計だけの画面（設定で「時計だけ」。app.js が body に .clock-only を付ける） ---------- */
+.bigclock { display: none; }
+body.clock-only #map, body.clock-only #info, body.clock-only #calm, body.clock-only #sat-time, body.clock-only #warn,
+body.clock-only #timeline, body.clock-only #legend, body.clock-only #obs, body.clock-only #btn-mode { display: none !important; }
+body.clock-only { background: #070a11; }
+body.clock-only .bigclock {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 900;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--sat) + var(--gap)) calc(var(--sar) + var(--gap)) calc(var(--sab) + var(--gap)) calc(var(--sal) + var(--gap));
+}
+/* 画面の短い辺の7割ほどの大きさにする（下に日付と時刻を出す分を残す） */
+.bigclock .big-analog { display: block; width: 72vmin; height: 72vmin; max-width: 100%; transition: none; }
+.bc-text { margin-top: 3.2vmin; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bc-date { font-size: 5.2vmin; font-weight: 700; }
+.bc-time { margin-left: 0.8em; font-size: 5.2vmin; font-weight: 400; color: var(--muted); }
+/* 設定ボタンは目立たないようにする（触れば分かる程度） */
+body.clock-only #btn-settings { opacity: 0.45; }
+/* 時計だけのときは、関係のない設定を隠す */
+body.clock-only .sheet-inner > *:not(.sheet-head):not(.keep-clock) { display: none; }

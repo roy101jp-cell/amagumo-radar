@@ -9,7 +9,7 @@
  */
 
 // ---------------------------------------------------------------- 定数
-const APP_VERSION = '20261205-105356';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
+const APP_VERSION = '20261228-105203';         // 公開のたびに bump-version.py で更新する（version.json と同じ値）
 const JMA = 'https://www.jma.go.jp/bosai/jmatile/data/nowc';
 const STEP = 5 * 60 * 1000;          // 5分
 const PAST = 12;                     // 過去 60分
@@ -58,12 +58,15 @@ const store = {
 // calm：雨の何時間前に雨雲レーダーへ切り替えるか（'1'・'3'・'6'、'off' = いつも雨雲レーダー）。それ以外は天気の画面
 // calmBg：天気の画面の背景（sat = ひまわりの雲の画像、map = 地図） ／ calmZoom：天気の画面の地図の拡大率
 // calmSize：天気の画面の欄の大きさ（auto = 画面に合わせる、l / m / s / xs）
-const settings = Object.assign({ animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
+// mode：画面（radar = 雨雲レーダーと天気、clock = 時計だけ）
+const settings = Object.assign({ mode: 'radar', animate: false, nightDim: true, opacity: 0.75, zoom: 9, mapColor: 0.15, quake: 3,
   wx: true, warn: 'all', thunder: true, calm: '3', calmBg: 'sat', calmZoom: 6, calmSize: 'auto' }, store.get('settings', {}));
 // ui：画面の部品ごとの表示（normal = 標準、mini = 小さく、clock = 時計だけ、hidden = 隠す）
 //     〜-a：部品の透かし具合（'0' = なし、'1' = 少し、'2' = 半分、'3' = 多め）
 settings.ui = Object.assign({ info: 'normal', timeline: 'normal', legend: 'normal', 'info-a': '0', 'timeline-a': '0', 'legend-a': '0' }, settings.ui);
 const saveSettings = () => store.set('settings', settings);
+// 時計だけの画面：天気・気温・雨雲・地震の情報も地図も取りに行かず、時計だけを真ん中に出す
+const CLOCK_ONLY = settings.mode === 'clock';
 let home = store.get('home', null);
 
 // ---------------------------------------------------------------- ユーティリティ
@@ -111,11 +114,12 @@ const map = L.map('map', {
   attributionControl: true,
 });
 map.attributionControl.setPrefix(false);
-L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
+const baseLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
   minZoom: 5,
   maxZoom: 18,
   attribution: '地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>',
-}).addTo(map);
+});
+if (!CLOCK_ONLY) baseLayer.addTo(map);
 // 雨雲は別の層（rain）にあるので、地図の層だけ色を抜く
 function applyMapColor() {
   map.getPane('tilePane').style.filter = `grayscale(${(1 - settings.mapColor).toFixed(2)})`;
@@ -644,6 +648,8 @@ function tickClock() {
   document.querySelectorAll('.analog').forEach((el) => el.setAttribute('aria-label', `${d.getHours()}時${d.getMinutes()}分`));
   const date = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）`;
   document.querySelectorAll('.js-date').forEach((el) => { if (el.textContent !== date) el.textContent = date; });
+  const time = `${d.getHours()}:${pad(d.getMinutes())}`;
+  document.querySelectorAll('.js-time').forEach((el) => { if (el.textContent !== time) el.textContent = time; });
   applyClockSize();
   applyDim();
 }
@@ -684,6 +690,7 @@ function renderHomeInfo() {
 }
 
 function openSettings() {
+  $('opt-mode').value = settings.mode;
   $('opt-animate').checked = settings.animate;
   $('opt-night').checked = settings.nightDim;
   $('opt-opacity').value = settings.opacity;
@@ -699,6 +706,11 @@ $('btn-settings').addEventListener('click', openSettings);
 $('btn-close').addEventListener('click', closeSettings);
 $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
 
+// 画面の切り替え（時計だけ ⇔ 雨雲レーダーと天気）は、読み込み直して始め直す
+$('opt-mode').addEventListener('change', (e) => {
+  settings.mode = e.target.value; saveSettings();
+  location.reload();
+});
 $('opt-animate').addEventListener('change', (e) => { settings.animate = e.target.checked; saveSettings(); schedule(); });
 $('opt-night').addEventListener('change', (e) => { settings.nightDim = e.target.checked; saveSettings(); applyDim(); });
 $('opt-opacity').addEventListener('input', (e) => {
@@ -789,19 +801,31 @@ const qLat = parseFloat(qs.get('lat')), qLng = parseFloat(qs.get('lng')), qZoom 
 if (qZoom >= 5 && qZoom <= 13) settings.zoom = qZoom;
 if (Number.isFinite(qLat) && Number.isFinite(qLng)) home = { lat: qLat, lng: qLng, source: 'manual' };
 
-if (home) {
-  hereMarker.setLatLng([home.lat, home.lng]).addTo(map);
-  goHome(false);
-  if (home.source === 'default') locate(false);
+if (CLOCK_ONLY) {
+  // 時計だけの画面。位置も雨雲も取りに行かない
+  document.body.classList.add('clock-only');
+  const big = $('analog').cloneNode(true);
+  big.removeAttribute('id');
+  big.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  big.classList.add('big-analog');
+  $('bc-clock').appendChild(big);
+  tickClock();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') requestWake(); });
 } else {
-  map.setView([DEFAULT_HOME.lat, DEFAULT_HOME.lng], settings.zoom);
-  locate(false);
-}
+  if (home) {
+    hereMarker.setLatLng([home.lat, home.lng]).addTo(map);
+    goHome(false);
+    if (home.source === 'default') locate(false);
+  } else {
+    map.setView([DEFAULT_HOME.lat, DEFAULT_HOME.lng], settings.zoom);
+    locate(false);
+  }
 
-update();
-setInterval(update, 60 * 1000);
-setInterval(renderObs, 30 * 1000);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { update(); requestWake(); }
-});
+  update();
+  setInterval(update, 60 * 1000);
+  setInterval(renderObs, 30 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { update(); requestWake(); }
+  });
+}
 requestWake();

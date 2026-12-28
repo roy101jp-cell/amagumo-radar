@@ -494,4 +494,4 @@ const Calm = (() => {
     get debug() { return { state, near, hours, info, manual, lastRiskAt }; },
   };
 })();
-Calm.start();
+if (!CLOCK_ONLY) Calm.start();

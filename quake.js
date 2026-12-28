@@ -371,7 +371,7 @@ const Quake = (() => {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { connect(); loop(); }
+    if (!CLOCK_ONLY && document.visibilityState === 'visible') { connect(); loop(); }
   });
 
   return {
@@ -380,4 +380,4 @@ const Quake = (() => {
   };
 })();
 
-Quake.start();
+if (!CLOCK_ONLY) Quake.start();
