@@ -1308,6 +1308,7 @@ function drawCosmos(){
   async function render() {
     const type = settings.cfBg;
     cancelAnimationFrame(cosmosRAF);
+    big.classList.toggle('solar-clock', type === 'planets' || type === 'cosmos');
     const def = BG[type];
     const token = ++bgToken;
     bgAt = Date.now();

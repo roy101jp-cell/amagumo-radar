@@ -790,3 +790,15 @@ body.clock-only #btn-settings { opacity: 0.45; }
 .k-words { text-align: center; line-height: 1.12; font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif; font-weight: 600; white-space: nowrap; }
 .k-words .w1 { font-size: 0.36em; letter-spacing: 0.3em; color: rgba(243, 246, 251, 0.75); margin-bottom: 0.1em; }
 .k-words .w4 { font-size: 0.3em; letter-spacing: 0.15em; color: rgba(243, 246, 251, 0.6); margin-top: 0.15em; }
+
+/* 太陽系は日付欄や左右の安全領域を含めず、文字盤そのものを中央に置く。 */
+.solar-clock .bc-main { position: absolute; inset: 0; padding: 0; }
+.solar-clock .bc-text {
+  position: absolute; top: calc(50% + 37vmin); margin: 0; line-height: 1.12;
+  left: 50%; transform: translateX(-50%); font-size: 5vmin;
+}
+.solar-clock .bc-date, .solar-clock .bc-time { font-size: inherit; }
+.solar-clock .bc-info {
+  top: calc(var(--sat) + 6px); bottom: auto; font-size: clamp(10px, 2.5vmin, 14px);
+  max-width: 42vw; white-space: normal;
+}
