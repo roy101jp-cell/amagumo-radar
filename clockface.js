@@ -1201,8 +1201,13 @@ for(let r of radii)for(let h of [0,1]){
  b.strokeStyle=h?'#90caff4d':'#b8ddff87';b.lineWidth=1.25;b.stroke()
 }
 for(let i=0;i<3700;i++){let [x,y]=project(460+32*(rand()+rand()-1),rand()*T);b.fillStyle='rgba(233,207,181,'+rand()*.7+')';b.fillRect(x,y+rand()*8-4,rand()*2,1.35)}
-for(let [r,col] of [[380,'#ff481577'],[200,'#ff7314cc'],[108,'#ffbc42']])glow(b,0,0,r,col)
-for(let i=0;i<5200;i++){b.rotate(rand()*T);b.fillStyle='#ff9b1705';b.fillRect(48,0,rand()**4*131,1.8)}
+const halo=document.createElement('canvas')
+halo.width=halo.height=760
+const light=halo.getContext('2d')
+light.translate(380,380)
+light.globalCompositeOperation='lighter'
+for(let [r,col] of [[380,'#ff481577'],[200,'#ff7314cc'],[108,'#ffbc42']])glow(light,0,0,r,col)
+for(let i=0;i<5200;i++){light.rotate(rand()*T);light.fillStyle='#ff9b1705';light.fillRect(48,0,rand()**4*131,1.8)}
 c.translate(960,540)
 const colors=[[186,174,159],[255,195,109],[36,137,243],[232,105,62],[243,205,168],[255,220,160],[133,231,235],[62,118,255],[255,196,58]]
 const tiles=colors.map((rgb,i)=>{
@@ -1230,12 +1235,18 @@ let start
 function frame(now, angles){
  if (!angles) start??=now;
  c.drawImage(bg,-960,-540)
+ const sunScale=angles ? 0.5 : 1
+ const extent=380*sunScale
+ c.save()
+ c.globalCompositeOperation='lighter'
+ c.drawImage(halo,-extent,-extent,2*extent,2*extent)
+ c.restore()
  let bodies=radii.map((r,i)=>{let t=angles ? angles[i] : phase[i]-(now-start)*.004*T/period[i];return [...project(r,t),i,t]})
  bodies.push([0,0,1,0,8,0])
  for(let [x,y,q,z,i,t] of bodies.sort((a,b)=>a[3]-b[3])){
- let r=size[i]||53;c.save();c.translate(x,y);c.scale(q,q)
+ let r=size[i]||53*sunScale;c.save();c.translate(x,y);c.scale(q,q)
  if(i===5)ring(false)
- if(i===8){c.shadowBlur=22;c.shadowColor='#ffad24'}
+ if(i===8){c.shadowBlur=22*sunScale;c.shadowColor='#ffad24'}
  c.drawImage(i===8?sun:tiles[i](t),-r,-r,2*r,2*r)
  if(i===5)ring(true);c.restore()
  }
