@@ -1203,7 +1203,102 @@ const ClockFace = (() => {
     };
   }
 
+  let cosmosCanvas;
+function makeCosmos(){
+const canvas=document.createElement('canvas'),c=canvas.getContext('2d'),bg=canvas.cloneNode(),b=bg.getContext('2d'),T=Math.PI*2,S=Math.sin(T/18),C=Math.cos(T/18)
+cosmosCanvas=canvas;canvas.width=bg.width=1920;canvas.height=bg.height=1080;let seed=17
+function rand(){return (seed=seed*16807%2147483647)/2147483647}
+const table=Float32Array.from({length:65536},rand)
+function noise(x,y){
+ let i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j
+ u*=u*(3-2*u);v*=v*(3-2*v)
+ let k=i+j*257
+ return (table[k&65535]*(1-u)+table[k+1&65535]*u)*(1-v)+(table[k+257&65535]*(1-u)+table[k+258&65535]*u)*v
+}
+function clouds(x,y){let a=0;for(let w=.5;w>.003;w/=2){a+=noise(x,y)*w;x=x*2.07+27;y=y*2.07-13}return a}
+function glow(g,x,y,r,col){let f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,col);f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(x-r,y-r,2*r,2*r)}
+let sky=b.createImageData(1920,1080)
+for(let y=0,k=0;y<1080;y++)for(let x=0;x<1920;x++){
+ let u=x/310,v=y/260,n=clouds(u,v),m=clouds(u+n*2,v-n*2),d=(y+.52*x-1050)/280+1.8*(n-.5),a=Math.exp(-d*d)*Math.pow(m,3)*260,p=Math.sin(u*1.6)*.5+.5
+ sky.data[k++]=2+a*(.22+.62*p);sky.data[k++]=5+a*(.54-.29*p);sky.data[k++]=14+a*1.06;sky.data[k++]=255
+}
+b.putImageData(sky,0,0)
+b.globalCompositeOperation='lighter'
+for(let i=0;i<9400;i++){
+ let x=rand()*1920,y=rand()*1080,r=.32+rand()**9*1.42
+ b.globalAlpha=.16+rand()*.78;b.fillStyle=['#b7dfff','#fff2d6','#ddeaff'][i%3];b.fillRect(x,y,r,r)
+ if(r>1.64){glow(b,x,y,8,'#68adff88');if(i%9==0){b.fillRect(x-5,y,12,.65);b.fillRect(x,y-6,.65,14)}}
+}
+b.globalAlpha=1;b.translate(960,540)
+let radii=[188,252,322,394,536,655,762,877],period=[87.97,224.7,365.26,687,4333,10759,30687,60190],phase=[.4,3.65,2.45,5.45,.75,2.8,4.04,5.9],size=[8,14,16,11,46,36,23,22]
+function project(r,t){let z=r*Math.sin(t),q=1/(1-z*C/5200);return [q*r*Math.cos(t),q*z*S,q,z]}
+for(let r of radii)for(let h of [0,1]){
+ b.beginPath();for(let i=0;i<=360;i++){let [x,y]=project(r,(h+i/360)*Math.PI);b.lineTo(x,y)}
+ b.strokeStyle=h?'#90caff4d':'#b8ddff87';b.lineWidth=1.25;b.stroke()
+}
+for(let i=0;i<3700;i++){let [x,y]=project(460+32*(rand()+rand()-1),rand()*T);b.fillStyle='rgba(233,207,181,'+rand()*.7+')';b.fillRect(x,y+rand()*8-4,rand()*2,1.35)}
+for(let [r,col] of [[380,'#ff481577'],[200,'#ff7314cc'],[108,'#ffbc42']])glow(b,0,0,r,col)
+for(let i=0;i<5200;i++){b.rotate(rand()*T);b.fillStyle='#ff9b1705';b.fillRect(48,0,rand()**4*131,1.8)}
+c.translate(960,540)
+const colors=[[186,174,159],[255,195,109],[36,137,243],[232,105,62],[243,205,168],[255,220,160],[133,231,235],[62,118,255],[255,196,58]]
+const tiles=colors.map((rgb,i)=>{
+ let a=document.createElement('canvas'),w=a.width=a.height=i===8?160:Math.ceil(size[i]*2.6),g=a.getContext('2d'),im=g.createImageData(w,w),points=[]
+ for(let j=0,k=0;j<w;j++)for(let l=0;l<w;l++,k+=4){
+ let x=(l+.5)*2/w-1,y=(j+.5)*2/w-1,z=Math.sqrt(1-x*x-y*y);if(!z)continue
+ let u=Math.atan2(x,z),v=Math.asin(y),n=clouds(u*4,v*4),f=.68+n*.65,col=rgb
+ if(i===8){col=[255,115+164*n,12+95*n**2];f=1}
+ if(i===2){if(n>.52)col=[98,169,96];if(clouds(u*7+18,v*10)>.61||Math.abs(y)>.91)col=[231,249,255]}
+ if([1,4,5,7].includes(i)){let t=v+(n-.5)*.14+u*.09;f=.84+.24*noise(u*.6,t*36)+.07*Math.sin(t*39);if(i===4){if(Math.cos(t*14)<-.25)col=[194,125,83];if(((x+.33)/.24)**2+((y-.29)/.10)**2<1)col=[208,97,54]}}
+ points.push([k,x,y,z,...col.map(a=>a*f)])
+ }
+ return (t)=>{
+ let dx=-Math.cos(t),dy=-S*Math.sin(t),dz=-C*Math.sin(t)
+ for(let [k,x,y,z,r,g1,bl] of points){let light=i===8?1:.30+.94*Math.sqrt(Math.max(0,x*dx+y*dy+z*dz))+.19*(1-z)**3
+ im.data[k]=r*light;im.data[k+1]=g1*light;im.data[k+2]=bl*light;im.data[k+3]=Math.min(255,z*z*w*65)}
+ g.putImageData(im,0,0);return a}
+})
+const sun=tiles[8](0)
+function ring(front){
+ for(let j=44;j<82;j+=.65){if(j>68&&j<72)continue
+ c.beginPath();c.ellipse(0,0,j,j*.29,-.31,front?0:Math.PI,front?Math.PI:T);c.lineWidth=.8;c.strokeStyle='rgba(255,222,175,'+(.34+.45*noise(j*2,1))+')';c.stroke()}
+}
+let start
+function frame(now){
+ start??=now;c.drawImage(bg,-960,-540)
+ let bodies=radii.map((r,i)=>{let t=phase[i]-(now-start)*.004*T/period[i];return [...project(r,t),i,t]})
+ bodies.push([0,0,1,0,8,0])
+ for(let [x,y,q,z,i,t] of bodies.sort((a,b)=>a[3]-b[3])){
+ let r=size[i]||53;c.save();c.translate(x,y);c.scale(q,q)
+ if(i===5)ring(false)
+ if(i===8){c.shadowBlur=22;c.shadowColor='#ffad24'}
+ c.drawImage(i===8?sun:tiles[i](t),-r,-r,2*r,2*r)
+ if(i===5)ring(true);c.restore()
+ }
+
+ }
+ return frame
+}
+let cosmosFrame, cosmosRAF, lastCosmos=-Infinity
+function drawCosmos(){
+ return ()=>{
+  info('太陽系の公転　1秒＝4日（大きさ・距離は模式図）'); credit('')
+  cosmosFrame ??= makeCosmos()
+  const token=bgToken
+  function animate(now){
+   if(token!==bgToken)return
+   cosmosRAF=requestAnimationFrame(animate)
+   if(now-lastCosmos<40)return
+   lastCosmos=now
+   cosmosFrame(now)
+   const w=Math.min(W,H*16/9),h=w*9/16
+   g.drawImage(cosmosCanvas,(W-w)/2,H*.58-h/2,w,h)
+  }
+  lastCosmos=-Infinity
+  animate(performance.now())
+ }
+}
   const BG = {
+    cosmos: { make: drawCosmos },
     radar: { make: drawRadar, every: 5, home: true },
     himawari: { make: drawHimawari, every: 10 },
     sun: { make: drawSun, every: 15 },
@@ -1236,6 +1331,9 @@ const ClockFace = (() => {
   let bgToken = 0, bgAt = 0, bgKey = '';
   async function render() {
     const type = settings.cfBg;
+    cancelAnimationFrame(cosmosRAF);
+    const main = big.querySelector('.bc-main');
+    main.style.transform = type === 'cosmos' ? (W < H ? 'translateY(-30vh) scale(.56)' : 'translateY(-35vh) scale(.29)') : '';
     const def = BG[type];
     const token = ++bgToken;
     bgAt = Date.now();
