@@ -697,50 +697,14 @@ const ClockFace = (() => {
   // 一番外の海王星の軌道を画面の長い辺の端に合わせるので、画面の外や時計の下に隠れる惑星もある
   function drawPlanets() {
     const now = Date.now();
-    const pos = PLANETS.map((p) => planetPos(p, now));
+    // 黄経を画面の座標に変換。距離は各惑星の軌道が見分けられるように圧縮する。
+    const angles = PLANETS.map(p => -planetPos(p, now).lon);
     return () => {
-      starfield(Math.round(W * H / 1800), 23, 0.7);
-      const cx = CX, cy = CY, u = Math.min(W, H) / 100;
-      const Rmax = Math.max(cx, W - cx, cy, H - cy) - 2.4 * u;   // 海王星の軌道が画面の端に来るように
-      const sc = (r) => Rmax * (0.12 + 0.88 * Math.sqrt(r / 30.1));   // 遠い惑星ほど縮める
-      glow(cx, cy, 0, u * 16, '255,190,80', 0.55);
-      const sg = g.createRadialGradient(cx - u, cy - u, u * 0.5, cx, cy, u * 5);
-      sg.addColorStop(0, '#fffbe6'); sg.addColorStop(0.5, '#ffd36b'); sg.addColorStop(1, '#ff9d2e');
-      g.beginPath(); g.arc(cx, cy, u * 5, 0, 7); g.fillStyle = sg; g.fill();
-      PLANETS.forEach((p, i) => {
-        g.beginPath(); g.arc(cx, cy, sc(pos[i].a), 0, 7);
-        g.strokeStyle = 'rgba(160,180,220,0.22)'; g.lineWidth = 1; g.stroke();
-      });
-      PLANETS.forEach((p, i) => {
-        const r = sc(pos[i].r), a = pos[i].lon;
-        const x = cx + r * Math.cos(a), y = cy - r * Math.sin(a), s = p[13] * u * 2.3;
-        glow(x, y, s * 0.9, s * 1.9, '255,255,255', 0.06);
-        const ring = p[0] === '土星';
-        if (ring) {   // 輪（奥側）
-          g.save(); g.translate(x, y); g.rotate(-0.35); g.scale(1, 0.34);
-          g.beginPath(); g.arc(0, 0, s * 2.05, Math.PI, 2 * Math.PI); g.strokeStyle = 'rgba(230,205,140,0.75)'; g.lineWidth = s * 0.55; g.stroke();
-          g.restore();
-        }
-        g.save(); g.beginPath(); g.arc(x, y, s, 0, 7); g.clip();
-        g.fillStyle = p[12]; g.fillRect(x - s, y - s, 2 * s, 2 * s);
-        if (p[0] === '木星') {   // しま模様
-          g.fillStyle = 'rgba(150,95,55,0.4)';
-          [-0.45, -0.15, 0.2, 0.5].forEach((k, j) => g.fillRect(x - s, y + k * s, 2 * s, s * (j % 2 ? 0.12 : 0.18)));
-        }
-        // 太陽の側を明るく、反対側を暗くする
-        const lx = -Math.cos(a), ly = Math.sin(a);
-        const gr = g.createRadialGradient(x + lx * s * 0.5, y + ly * s * 0.5, 0, x + lx * s * 0.5, y + ly * s * 0.5, s * 1.7);
-        gr.addColorStop(0, 'rgba(255,255,255,0.32)'); gr.addColorStop(0.35, 'rgba(255,255,255,0)');
-        gr.addColorStop(0.7, 'rgba(0,0,0,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0.85)');
-        g.fillStyle = gr; g.fillRect(x - s, y - s, 2 * s, 2 * s);
-        g.restore();
-        if (ring) {   // 輪（手前側）
-          g.save(); g.translate(x, y); g.rotate(-0.35); g.scale(1, 0.34);
-          g.beginPath(); g.arc(0, 0, s * 2.05, 0, Math.PI); g.strokeStyle = 'rgba(235,212,150,0.85)'; g.lineWidth = s * 0.55; g.stroke();
-          g.restore();
-        }
-      });
-      info('太陽系を北から見た図（今の位置。距離は縮めています）');
+      cosmosFrame ??= makeCosmos();
+      cosmosFrame(performance.now(), angles);
+      const w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
+      g.drawImage(cosmosCanvas, (W-w)/2, (H-h)/2, w, h);
+      info('太陽系の今の位置　仰角20°・距離と大きさは模式図');
       credit('');
     };
   }
@@ -1263,9 +1227,10 @@ function ring(front){
  c.beginPath();c.ellipse(0,0,j,j*.29,-.31,front?0:Math.PI,front?Math.PI:T);c.lineWidth=.8;c.strokeStyle='rgba(255,222,175,'+(.34+.45*noise(j*2,1))+')';c.stroke()}
 }
 let start
-function frame(now){
- start??=now;c.drawImage(bg,-960,-540)
- let bodies=radii.map((r,i)=>{let t=phase[i]-(now-start)*.004*T/period[i];return [...project(r,t),i,t]})
+function frame(now, angles){
+ if (!angles) start??=now;
+ c.drawImage(bg,-960,-540)
+ let bodies=radii.map((r,i)=>{let t=angles ? angles[i] : phase[i]-(now-start)*.004*T/period[i];return [...project(r,t),i,t]})
  bodies.push([0,0,1,0,8,0])
  for(let [x,y,q,z,i,t] of bodies.sort((a,b)=>a[3]-b[3])){
  let r=size[i]||53;c.save();c.translate(x,y);c.scale(q,q)
@@ -1333,7 +1298,9 @@ function drawCosmos(){
     const type = settings.cfBg;
     cancelAnimationFrame(cosmosRAF);
     const main = big.querySelector('.bc-main');
-    main.style.transform = type === 'cosmos' ? (W < H ? 'translateY(-30vh) scale(.56)' : 'translateY(-35vh) scale(.29)') : '';
+    main.style.transform = type === 'planets'
+      ? (W < H ? 'translateY(-31vh) scale(.52)' : 'translateY(-38vh) scale(.235)')
+      : type === 'cosmos' ? (W < H ? 'translateY(-30vh) scale(.56)' : 'translateY(-35vh) scale(.29)') : '';
     const def = BG[type];
     const token = ++bgToken;
     bgAt = Date.now();
