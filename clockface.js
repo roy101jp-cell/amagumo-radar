@@ -702,8 +702,8 @@ const ClockFace = (() => {
     return () => {
       cosmosFrame ??= makeCosmos();
       cosmosFrame(performance.now(), angles);
-      const w = Math.min(W, H * 16 / 9), h = w * 9 / 16;
-      g.drawImage(cosmosCanvas, (W-w)/2, (H-h)/2, w, h);
+      const w = W, h = w * 9 / 16;
+      g.drawImage(cosmosCanvas, CX-w/2, CY-h/2, w, h);
       info('太陽系の今の位置　仰角20°・距離と大きさは模式図');
       credit('');
     };
@@ -1255,8 +1255,8 @@ function drawCosmos(){
    if(now-lastCosmos<40)return
    lastCosmos=now
    cosmosFrame(now)
-   const w=Math.min(W,H*16/9),h=w*9/16
-   g.drawImage(cosmosCanvas,(W-w)/2,H*.58-h/2,w,h)
+   const w=W,h=w*9/16
+   g.drawImage(cosmosCanvas,CX-w/2,CY-h/2,w,h)
   }
   lastCosmos=-Infinity
   animate(performance.now())
@@ -1297,10 +1297,6 @@ function drawCosmos(){
   async function render() {
     const type = settings.cfBg;
     cancelAnimationFrame(cosmosRAF);
-    const main = big.querySelector('.bc-main');
-    main.style.transform = type === 'planets'
-      ? (W < H ? 'translateY(-31vh) scale(.52)' : 'translateY(-38vh) scale(.235)')
-      : type === 'cosmos' ? (W < H ? 'translateY(-30vh) scale(.56)' : 'translateY(-35vh) scale(.29)') : '';
     const def = BG[type];
     const token = ++bgToken;
     bgAt = Date.now();
